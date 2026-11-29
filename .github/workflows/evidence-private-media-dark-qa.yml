@@ -1,0 +1,50 @@
+name: Evidence Private Media Dark Worker QA (READ ONLY)
+
+on:
+  pull_request:
+    paths:
+      - 'workers/evidence-private-media/**'
+      - 'supabase/functions/_shared/evidence-private-media.mjs'
+      - 'src/lib/evidencePrivateMediaClient.mjs'
+      - 'tests/evidence-private-media-worker.test.mjs'
+      - 'tests/evidence-private-access.test.mjs'
+      - '.github/workflows/evidence-private-media-dark-qa.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'workers/evidence-private-media/**'
+      - 'supabase/functions/_shared/evidence-private-media.mjs'
+      - 'src/lib/evidencePrivateMediaClient.mjs'
+      - 'tests/evidence-private-media-worker.test.mjs'
+      - 'tests/evidence-private-access.test.mjs'
+      - '.github/workflows/evidence-private-media-dark-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Private media and revocation regressions (synthetic only)
+        run: node --test tests/evidence-private-media-worker.test.mjs tests/evidence-private-access.test.mjs
+      - name: Require dark unbound Wrangler configuration
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            const c=JSON.parse(readFileSync("workers/evidence-private-media/wrangler.jsonc","utf8"));
+            if(c.name!=="amphon-evidence-private-media" || c.workers_dev!==false ||
+              c.vars?.EVIDENCE_PRIVATE_MEDIA_ENABLED!=="false" || c.routes || c.route || c.triggers ||
+              c.vars?.SUPABASE_SECRET_KEY) process.exit(1);
+          '
+      - name: Build no-deploy Cloudflare Worker package
+        run: npx wrangler deploy --config workers/evidence-private-media/wrangler.jsonc --dry-run
