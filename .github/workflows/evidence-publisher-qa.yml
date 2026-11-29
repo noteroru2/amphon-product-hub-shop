@@ -46,6 +46,7 @@ on:
       - 'tests/evidence-supabase-server-auth.test.mjs'
       - 'scripts/evidence-draft-pr.mjs'
       - 'workers/evidence-publisher/**'
+      - 'workers/evidence-private-media/**'
   pull_request:
     paths:
       - 'scripts/evidence-*.mjs'
@@ -76,6 +77,7 @@ on:
       - 'src/components/EvidencePublisherPanel.tsx'
       - 'src/components/TradeEvidenceCenter.tsx'
       - 'workers/evidence-publisher/**'
+      - 'workers/evidence-private-media/**'
       - 'tests/evidence-publisher.test.mjs'
       - 'supabase/migrations/20261124_evidence_publisher.sql'
       - 'tests/sql/evidence-*.sql'
@@ -129,7 +131,9 @@ jobs:
       - name: Hub build with existing regression suite
         run: npm run build
       - name: Worker bundle dry run only (NEVER DEPLOY)
-        run: npx wrangler deploy --config workers/evidence-publisher/wrangler.jsonc --dry-run
+        run: |
+          npx wrangler deploy --config workers/evidence-publisher/wrangler.jsonc --dry-run
+          npx wrangler deploy --config workers/evidence-private-media/wrangler.jsonc --dry-run
 
 
   ephemeral-sql:
