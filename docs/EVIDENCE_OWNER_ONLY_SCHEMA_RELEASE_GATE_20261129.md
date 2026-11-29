@@ -1,10 +1,10 @@
 # AMPHON Evidence Publisher — owner-only, feature-OFF production migration gate
 
-**2026-11-29 status:** **SCHEMA PREPARED; LIVE DDL NOT APPLIED; PUBLISHER DISABLED.** This is an additive schema-only release candidate extracted from broad Draft PR #182, and contains no Publisher Worker or Hub application code.
+**2026-11-29 status:** **PHASE-1 PRODUCTION SCHEMA APPLIED; QA POSTFLIGHT PASS; PUBLISHER DISABLED.** This is an additive schema-only release candidate extracted from broad Draft PR #182, and contains no Publisher Worker or Hub application code.
 
 ## Scope: phase 1 only
 
-`supabase/migrations/20261129043000_evidence_publisher_private_schema.sql` defines exactly two new private tables:
+`supabase/migrations/20261129054333_evidence_publisher_private_schema.sql` defines exactly two new private tables:
 - `public.commerce_evidence_publication_requests`: private queue, RLS enabled, no browser permissions, service_role server-only CRUD.
 - `public.commerce_evidence_page_source_mappings`: private review mapping, RLS enabled, no browser permissions, service_role SELECT, `enabled DEFAULT false`.
 
@@ -21,7 +21,7 @@ The preflight was performed against PostgreSQL **17.6** on 2026-11-29, and all o
 
 These checks confirm **schema readiness**, not a production migration execution or fresh restorable backup.
 
-## Mandatory owner-hosted latest backup checkpoint (not satisfied by this PR)
+## Mandatory owner-hosted latest backup checkpoint (satisfied for Phase 1 by owner-reported restore and verified encrypted archive)
 
 The owner previously demonstrated a successful compatible restore of an earlier **real** SQL backup in a network-isolated Windows Docker lab (14 Auth users, 1 Storage metadata row, 1 evidence/1 image, 324 FK checks, local restoration of 3 existing Storage policies and 1 image SHA-256 copy test). This does **not** prove a new pre-release recovery point or a complete Storage/API restore. No source image bytes, dumps, passwords or hashes belong in GitHub.
 
@@ -62,7 +62,7 @@ SELECT current_setting('server_version') AS pg_version,
 
 If any predicate fails or the post-backup production fingerprint changes unexpectedly: **STOP**.
 
-## Controlled phase-1 release protocol (NOT YET RUN)
+## Controlled phase-1 release protocol (executed 2026-11-29, receipt below)
 
 - Verify the exact reviewed SQL SHA/ref and protected GitHub PR status. Do not deploy the broad 109-commit PR #182, and do not use `supabase db push` (could apply unrelated pending migrations).
 - Only after the owner-hosted backup checkpoint and an explicit exact-target release approval, execute this **one** named migration via a transactional, stop-on-error migration tool. Preserve a migration/version receipt; never use `DROP TABLE CASCADE` to undo a committed release.
@@ -88,3 +88,14 @@ Cloudflare API upload returned `success=true`; subsequent reads confirmed:
 A later dark deployment may bundle Cloudflare `amphon-evidence-private-media` / `amphon-evidence-publisher` with `workers_dev:false`, no public route and all dispatch flags false. It requires runtime/ingress testing and **cannot be inferred from synthetic CI**. Do not add service-role secrets or real data to public Workers/Hub.
 
 **Owner-only review means no independent human approval is required; it does not waive checks, backups, consent, RLS, final rollback approval or live API ingress testing.**
+
+
+## Actual Production Phase-1 release receipt (2026-11-29)
+
+- Narrow PR [#187](https://github.com/noteroru2/amphon-product-hub-shop/pull/187) merged into `main` as `af47d212f05a460645e36da3b440761a5528f438`; exactly 2 files, no Hub/Shop/Worker application changes.
+- Backup: owner/Codex reported full current encrypted Archive validation (49 files, SHA-256, real private image restored locally). Google Drive metadata independently confirmed `AMPHON-DR-20261129T044753Z.7z`, **16,132,961 bytes**, in an unshared owner-only folder. The archive contents, encryption mode and local SHA-256 were not inspected by ChatGPT.
+- Supabase project `mfpdtlxwdbxitgfzdape` was `ACTIVE_HEALTHY`. Immediately before DDL the SQL preflight verified new tables absent, three unchanged Storage policies and one private Storage image. Exact SQL blob `69949fd0c153d91dfaf80328db8ca616849ccc49` was applied via Supabase management migration tool with result `success:true`.
+- **Actual remote migration history version** is `20261129054333`, migration name `evidence_publisher_private_schema`. The original GitHub migration filename used `20261129043000` and is changed in this source follow-up to the **recorded remote version**. Byte-identical SQL; **DO NOT RE-EXECUTE** the schema migration.
+- Read-only postflight at **2026-11-29 05:43:45 UTC**: 2 new tables; 2/2 RLS enabled; no anon/authenticated grants; service-role SELECT allowed; queues 0; mappings 0; enabled mappings 0; new public-table RLS policies 0 (default deny), existing `storage.objects` policies 3; source private images 1; source bucket `public=false`.
+- No DDL for the separate Storage-policy recovery migration; no evidence publication, no real photo transfer, no Publisher Worker activation. Dark Private Media Worker remains intentionally unroutable.
+- Phase 1 is complete only. **Phase 2 (live ingress testing, mapped destinations, protected draft PR executor, consent/PII checks) is NOT authorized or released by this receipt.** Continue owner-only review with PR/CI, do not disable branch protections.
