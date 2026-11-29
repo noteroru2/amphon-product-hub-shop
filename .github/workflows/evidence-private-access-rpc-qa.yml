@@ -1,0 +1,21 @@
+name: Evidence Private Access RPC QA (READ ONLY)
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/*evidence_private_access_rpc_only.sql'
+      - 'tests/evidence-private-access-rpc-contract.test.mjs'
+      - '.github/workflows/evidence-private-access-rpc-qa.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/evidence-private-access-rpc-contract.test.mjs
