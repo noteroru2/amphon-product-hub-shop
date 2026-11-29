@@ -94,6 +94,23 @@ Checked directly against live PostgreSQL 17.6 metadata, without migrations or cu
 
 Supabase currently documents a 150-second hosted Edge Function request idle timeout; its stock Local Edge dispatcher has the separate unfinished-request post-handler drain failure identified above. Client-side 5-second read timers and the Cloudflare metadata Worker guard **cannot** terminate a connection before Supabase's direct gateway receives the request. Do not deploy/enable `evidence-private-media` until a provider/ingress mitigation is tested at the actual public entry point and a direct-Supabase-origin bypass is ruled out.
 
+## 2026-11-29 alternative ingress — Cloudflare private-media Worker (QA CANDIDATE ONLY)
+
+**Purpose:** Avoid the observed Supabase Local Edge dispatcher post-handler drain for incomplete client HTTP bodies. The browser can send its bounded POST to a separate Cloudflare Worker at `/api/private-image`. The Worker calls Supabase **Auth GET**, a consent+RLS-checking `evidence_private_access` RPC (twice), and **authenticated Storage GET**; it does NOT POST browser bytes to any Supabase Edge Function. This is a new pathway, **not** evidence the old Supabase gateway was repaired.
+
+**New source:** `workers/evidence-private-media/index.mjs`, `workers/evidence-private-media/wrangler.jsonc`, `tests/evidence-private-media-worker.test.mjs`. This uses the same `createPrivateMediaHandler` implementation and has no service-role key, no R2 object-write binding, no signed URL generator, no publisher queue/PR credential. Private evidence remains behind live Owner/Admin checks, RLS, current consent, no-store, content-type and 8 MiB response limits. Input JSON byte limit 1 KiB; input deadline 5s; upstream deadline 15s.
+
+**Switch is OFF by default:** the existing Hub URL remains unchanged unless an explicitly configured `VITE_EVIDENCE_PRIVATE_MEDIA_API` points to the new **exact** `https://<approved-host>/api/private-image` endpoint. An invalid configured endpoint fails closed without falling back. `workers_dev:false` and no route are declared; generating the Worker bundle does not deploy it.
+
+**Required isolated release order (NOT AUTHORIZED YET):**
+1. Confirm read-only live Supabase RLS/Storage behavior, database/Storage backup and scoped consent of each image; prepare migration pair `20261124_evidence_publisher.sql` then `20261126160233_evidence_recovery_local_qa.sql` in a separately approved and coordinated release.
+2. Prove the Cloudflare Worker can use a publishable key and validated Supabase project URL, without service-role secrets. Allow only `https://hub.amphon.co.th` Origin. Keep no preview/public routes until a private, synthetic-only isolated test is approved.
+3. Measure actual Cloudflare ingress (unfinished chunked request, idle timeout, byte bounds, concurrent connections) and confirm that the browser uses the Worker URL and **cannot bypass it** via a deployed direct Supabase Edge image handler. Since direct Supabase Storage and RPC still exist, verify that their own policies authorize access independently. HTTP direct Edge Function can remain undeployed.
+4. Independently review and apply a main Ruleset before any PR merge. GitHub's current repository metadata is **visibility public** (2026-11-29), so public-repository Free-plan protection is documented as available. The older private-repository plan warning was an assumption and must not be treated as verified.
+5. Coordinate environment configuration and Hub client deployment with an approved canary; verify authorized photo bytes, wrong Origin, revoked consent, invalid token, old clients, CORS, cache headers, rollback and no public media. Obtain separate owner approvals for deployment, migrations and real customer image review.
+
+**Blocking status:** gateway equivalence is not assumed, synthetic tests only until provider-level QA. No worker deployed, no `VITE_EVIDENCE_PRIVATE_MEDIA_API` configured, no secrets created and no customer media accessed. This candidate cannot mark Production GO without those external checks and an independent reviewer.
+
 ## Checklist before any production request
 
 - [x] Main/#182 SHA and Draft status read; ten GitHub workflow runs success.
