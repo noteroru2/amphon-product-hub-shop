@@ -69,6 +69,20 @@ If any predicate fails or the post-backup production fingerprint changes unexpec
 - Postflight: both tables exist with RLS enabled, queue count 0, enabled page mappings 0, browser grants absent, server-only required grants present; `storage.objects` original three policies unchanged, private bucket remains private; Hub and Workers Publisher/Private Media still OFF/undeployed.
 - If postflight fails: stop, preserve logs, keep feature disabled, use an approved additive forward-fix/rollback procedure. Do not restore an old snapshot over newer customer transactions.
 
+## Cloudflare dark-deploy receipt (2026-11-29; Private Media ONLY)
+
+Read-only worker inventory confirmed no existing `amphon-evidence-private-media`. The reviewer then uploaded the audited QA source as a two-module Worker (entry source Git blob `6cb803af4735b9abb12b495f79700af6eee8aedc`, shared handler blob `9931e1a4393a881cd1642d8acfd3b0614c779ca2`), with only the relative import path rewritten to local `./shared.mjs` for direct multipart upload. No security logic or behavior was edited.
+
+Cloudflare API upload returned `success=true`; subsequent reads confirmed:
+
+- Worker `amphon-evidence-private-media` **exists**, deployed script metadata visible.
+- `workers.dev` **disabled**, Preview URLs **disabled**, **zero** Worker custom domain bindings.
+- Only bound variable is `EVIDENCE_MEDIA_ORIGIN` (plain text). **No SUPABASE_URL, no publishable key, no service-role key, no R2 binding, no customer data**.
+- The handler's configuration fails closed (503 if invoked without keys) and the service is **not publicly routable**. This is a **dark, inert deployment**, not a completed HTTP ingress, consent, real Storage API or customer-media test.
+- The actual Publisher queue Worker `amphon-evidence-publisher` has **NOT** been deployed, configured, routed, or activated. All Publisher/PR dispatch flags stay disabled.
+
+**Do not enable workers.dev, preview, routes, keys or Hub client URL without fresh backup, migration, direct ingress tests and separate release checks.** Do not treat this as a Production E2E PASS.
+
 ## Phase 2/3 intentionally isolated
 
 A later dark deployment may bundle Cloudflare `amphon-evidence-private-media` / `amphon-evidence-publisher` with `workers_dev:false`, no public route and all dispatch flags false. It requires runtime/ingress testing and **cannot be inferred from synthetic CI**. Do not add service-role secrets or real data to public Workers/Hub.
