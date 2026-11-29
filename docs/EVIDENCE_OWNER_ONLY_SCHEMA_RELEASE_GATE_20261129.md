@@ -4,11 +4,11 @@
 
 ## Scope: phase 1 only
 
-`supabase/migrations/20261124_evidence_publisher.sql` defines exactly two new private tables:
+`supabase/migrations/20261129043000_evidence_publisher_private_schema.sql` defines exactly two new private tables:
 - `public.commerce_evidence_publication_requests`: private queue, RLS enabled, no browser permissions, service_role server-only CRUD.
 - `public.commerce_evidence_page_source_mappings`: private review mapping, RLS enabled, no browser permissions, service_role SELECT, `enabled DEFAULT false`.
 
-The migration does **not** create, enable or dispatch a publication request, change legacy `storage.objects` policies, deploy Cloudflare Workers, or configure real media. Its FK erasure behavior is `ON DELETE CASCADE` for evidence/image, which must be reviewed before a live apply. **Do not apply the second recovery migration** `20261126160233_evidence_recovery_local_qa.sql` in this release; it modifies shared Storage authorization and requires coordinated clients and old-session tests.
+The release copy uses a standard 14-digit migration version; its SQL content matches the reviewed QA source `20261124_evidence_publisher.sql` without functional changes. The migration does **not** create, enable or dispatch a publication request, change legacy `storage.objects` policies, deploy Cloudflare Workers, or configure real media. Its FK erasure behavior is `ON DELETE CASCADE` for evidence/image, which must be reviewed before a live apply. **Do not apply the second recovery migration** `20261126160233_evidence_recovery_local_qa.sql` in this release; it modifies shared Storage authorization and requires coordinated clients and old-session tests.
 
 ## Verified on the actual hosted Production database (metadata SELECT only)
 
