@@ -40,6 +40,11 @@ test('protected workflow can GET required-reviewers metadata with Actions read b
  const yaml=readFileSync(new URL('../.github/workflows/evidence-draft-pr-execute.yml',import.meta.url),'utf8')
  assert.match(yaml,/permissions:\s*\n\s*contents: read\s*\n\s*actions: read\b/)
  assert.match(yaml,/environment: evidence-draft-pr-protected/)
+ // A GitHub manual workflow_dispatch can target a non-default ref. Even if a
+ // future Environment policy is accidentally widened, secrets must not run there.
+ assert.match(yaml,/github\\.repository == 'noteroru2\\/amphon-product-hub-shop'/)
+ assert.match(yaml,/github\\.ref == 'refs\\/heads\\/main'/)
+ assert.match(yaml,/github\\.event_name == 'workflow_dispatch'/)
  assert.doesNotMatch(yaml,/^\s*deployments: (?:read|write)\s*$/m)
  assert.doesNotMatch(yaml,/^\s*actions: write\s*$/m)
 })
