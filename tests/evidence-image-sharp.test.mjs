@@ -267,6 +267,7 @@ test('synthetic Hub -> Worker queue for two sites -> protected Sharp stage; no i
   const env={SUPABASE_URL:'https://synthetic.supabase.co',
     SUPABASE_SECRET_KEY:'synthetic-server-key',SUPABASE_PUBLISHABLE_KEY:'synthetic-pub-key',
     ALLOWED_ORIGINS:'https://hub.amphon.co.th',
+    EVIDENCE_PUBLISHER_ENABLED:'YES_OWNER_ENABLED',
     EVIDENCE_PR_DISPATCH_ENABLED:'false',STAGED_IMAGES:{async delete(){throw Error('no delete during queue')}}}
   const req=new Request('https://worker.invalid/api/stage',{
    method:'POST',headers:{origin:'https://hub.amphon.co.th',authorization:'Bearer synthetic-session',
