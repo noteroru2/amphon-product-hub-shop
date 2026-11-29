@@ -1,0 +1,43 @@
+name: TEMP evidence lockfile repair (branch-only, NO PRODUCTION)
+on:
+  push:
+    branches:
+      - release/evidence-owner-only-draft-executor-20261129
+    paths:
+      - '.github/workflows/evidence-lockfile-repair-once.yml'
+      - 'package-lock.json'
+
+permissions:
+  contents: write
+
+jobs:
+  lock:
+    if: github.repository == 'noteroru2/amphon-product-hub-shop' && github.actor == 'noteroru2' && github.ref == 'refs/heads/release/evidence-owner-only-draft-executor-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release/evidence-owner-only-draft-executor-20261129
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Regenerate package lock metadata only; NO dependency execution
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Enforce exact Sharp pin and avoid package.json changes
+        run: |
+          node -e "const p=require('./package.json'),l=require('./package-lock.json');if(p.devDependencies.sharp!=='0.35.5'||l.packages[''].devDependencies.sharp!=='0.35.5')process.exit(1)"
+          test -z "$(git status --porcelain -- package.json)"
+      - name: Commit lockfile to this temporary release branch only (NO FORCE)
+        run: |
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "Lockfile already synchronized"
+            exit 0
+          fi
+          git config user.name "AMPHON Release Lockbot"
+          git config user.email "amphon-lockbot@users.noreply.github.com"
+          git commit -m "build(evidence): reconcile npm lock via npm package-lock-only"
+          git push origin HEAD:refs/heads/release/evidence-owner-only-draft-executor-20261129
