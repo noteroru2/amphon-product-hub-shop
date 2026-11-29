@@ -74,6 +74,26 @@ R2 cleanup is deliberately deferred/locked: deletion must preserve sharing/refer
 
 Primary runbooks should show #182 as the **current** QA PR and #183 as the **separate** ONE-4B patch. Older #181 entries are historical and can remain only when clearly labeled as historical. This file is the current cross-document gate record. Do not rewrite previous test timestamps/commit SHAs or claim that an old test ran on the new follow-up branch.
 
+## Follow-up security work on QA-only Draft PR #184
+
+Subsequent QA-only changes (not yet merged into #182) add:
+- A bounded 15-second Supabase private Storage **response-body** read in the Node/Sharp runner, with non-blocking reader cancellation for stalled streams and an abort signal path. Synthetic regression tests cover an incomplete stream, valid/oversize bytes and upstream abort. This closes only the **Node client-side stream** risk, not Supabase Edge ingress or GitHub Actions privilege boundaries.
+- A strict protected Draft PR executor job guard requiring canonical repository **and** `github.ref == 'refs/heads/main'` **and** `github.event_name == 'workflow_dispatch'`. This is defense-in-depth if Environment branch policies drift; it does not substitute for independent reviewer protection, app scope or disabled opt-in.
+- Existing `EVIDENCE_DRAFT_PR_ENVIRONMENT_APPROVED` and `EVIDENCE_PR_DISPATCH_ENABLED` must remain disabled in Production. No actual secret values were read.
+
+### Hosted SQL compatibility inspection (read only, 2026-11-29)
+
+Checked directly against live PostgreSQL 17.6 metadata, without migrations or customer records:
+- UUID evidence and image IDs, text SEO site ID and storage_path, and boolean consent flags are present with expected basic data types.
+- `auth.uid()` returns uuid, `auth.jwt()` returns jsonb, `auth.sessions.not_after` exists.
+- `storage.allow_only_operation(text)` and `storage.allow_any_operation(text[])` exist and return boolean.
+- The existing Storage objects policies are `evidence_storage_admin_read`, `evidence_storage_admin_insert` and `evidence_storage_admin_delete` for authenticated users. The **new restrictive policies** proposed in the recovery migration have **not** been applied. A live Auth/Storage impact and policy-composition review is still required.
+- Proposed publication queue/mapping and internal recovery schema remain absent. This metadata check does not demonstrate hosted migration success or real user/media compatibility.
+
+### External platform limitation (do not relabel as PASS)
+
+Supabase currently documents a 150-second hosted Edge Function request idle timeout; its stock Local Edge dispatcher has the separate unfinished-request post-handler drain failure identified above. Client-side 5-second read timers and the Cloudflare metadata Worker guard **cannot** terminate a connection before Supabase's direct gateway receives the request. Do not deploy/enable `evidence-private-media` until a provider/ingress mitigation is tested at the actual public entry point and a direct-Supabase-origin bypass is ruled out.
+
 ## Checklist before any production request
 
 - [x] Main/#182 SHA and Draft status read; ten GitHub workflow runs success.
