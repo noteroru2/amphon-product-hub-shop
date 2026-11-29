@@ -62,7 +62,7 @@ export async function toPrivateWebp(bytes) {
 export async function boundedRead(response,{timeoutMs=15000,signal}={}) {
   if(!response.ok)fail('STORAGE_DOWNLOAD_FAILED')
   const mime=(response.headers.get('content-type')||'').toLowerCase()
-  if(!/^image\\/(jpeg|png|webp)(?:;|$)/.test(mime))fail('STORAGE_MIME_INVALID')
+  if(!/^image\/(jpeg|png|webp)(?:;|$)/.test(mime))fail('STORAGE_MIME_INVALID')
   const stated=Number(response.headers.get('content-length')||0)
   if(!Number.isFinite(stated)||stated<0||stated>MAX_BYTES)fail('STORAGE_SIZE_INVALID')
   if(!response.body)fail('STORAGE_BODY_MISSING')
