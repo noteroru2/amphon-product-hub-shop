@@ -87,5 +87,14 @@ DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM evidence_internal.media WHERE busy IS NOT NULL) THEN RAISE EXCEPTION 'reservation not released'; END IF;
 END $$;
 \echo SYNTHETIC_PR_RECOVERY_PASS
-ROLLBACK;
+-- CI can retain this entirely synthetic fixture for a second, multi-connection test.
+-- Default behavior remains ROLLBACK.
+\if :{?retain_synthetic_fixture}
+  INSERT INTO public.trade_evidence VALUES('00000000-0000-4000-8000-000000000013','APPROVED',true,true,now());
+  INSERT INTO public.trade_evidence_images VALUES('00000000-0000-4000-8000-000000000014','00000000-0000-4000-8000-000000000013',true,'synthetic');
+  INSERT INTO public.commerce_evidence_publication_requests(id,private_media_key,status,evidence_id,image_id,requested_by) VALUES('00000000-0000-4000-8000-000000000015','evidence/00000000-0000-4000-8000-000000000013/00000000-0000-4000-8000-000000000014.webp','PENDING_SOURCE_PR','00000000-0000-4000-8000-000000000013','00000000-0000-4000-8000-000000000014','00000000-0000-4000-8000-000000000001');
+  COMMIT;
+\else
+  ROLLBACK;
+\endif
 \echo SYNTHETIC_JOURNAL_SQL_PASS
