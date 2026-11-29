@@ -1,0 +1,92 @@
+# AMPHON Evidence Publisher — 2026-11-29 release readiness and security gate register
+
+**Status: PRODUCTION NO-GO. Review-only follow-up to Draft PR #182.**
+This document does **not** approve any merge, deployment, production migration, credential creation, real-customer photo access, publication, GitHub workflow dispatch, retention deletion, or feature-flag activation.
+
+- Central repository: `noteroru2/amphon-product-hub-shop`
+- Evidence QA PR: [#182](https://github.com/noteroru2/amphon-product-hub-shop/pull/182) (Draft, open, **do not merge**); fixed reviewed head `b793d80ca58aa6f4d4427241264c95ed3e5e71c9`; base `main` `79778626a58fd9077ca81f4655c0a19fe9896328`.
+- Separate ONE-4B security-only PR: [#183](https://github.com/noteroru2/amphon-product-hub-shop/pull/183) (Draft, do not merge); exact one-file commit `8205a01a782ac748900824ec6885860c16604447`.
+- This follow-up branch starts from the **unchanged** approved #182 SHA. Its QA/review fixes are **not** incorporated into PR #182 until a future separately approved release plan.
+- Hosted PR #182 CI: 10/10 workflow runs finished success, including Hub + Shop UX and Evidence Publisher Draft QA. The ONE-3C `deploy-production` job was skipped, not executed. This is CI evidence, **not** a release gate override.
+
+## Review of complete #182 change surface
+
+GitHub compare and all 76 PR file patches were enumerated on 2026-11-29. The PR has **109 commits ahead of main**, **8,047 additions and 672 deletions**, grouped as:
+
+| Group | Files | Release focus |
+| --- | ---: | --- |
+| CI / credentials | 3 | protected dispatch workflow, QA isolation and legacy ONE-4B writer |
+| Documentation | 8 | stale #181 references, contradictions between historical and current gates |
+| Automation / recovery scripts | 20 | GitHub App tokens, private image Sharp/R2 handling, operation journal and cleanup |
+| Hub UI / libraries | 10 | owner-only evidence controls, cache, private media client |
+| Private media Auth / Edge function | 2 | auth, origin checks, request-body ingress and Storage reads |
+| Production-proposed SQL migrations | 2 | queue and review mapping, recovery/private-media policies |
+| Synthetic tests / fixtures | 22 | CI, migration, consent, private-media, cancellation/recovery |
+| Worker files | 2 | metadata queue Worker and disabled deployment config |
+| Dependencies | 1 | npm lockfile |
+| Other configuration / static assets | 6 | Vite, TypeScript, package scripts, cleanup and ignore rules |
+
+**Disposition:** Full *inventory and risk-oriented patch screening* is complete; a full independent human review of all application and SQL semantics **is not complete**. No 109-commit broad merge is authorized. Focused required review order: (1) elevated service-role and RLS paths, (2) direct and indirect GitHub credential/commit writes, (3) Storage restrictive policies and live clients, (4) durable R2 cleanup and deletion receipts, (5) UX and dependencies. Resolve findings before any narrow release PR.
+
+## P0 A — Unfinished HTTP request ingress
+
+Observed during disposable Local Supabase Edge ingress tests: **12 PASS / 1 FAIL**; an unfinished chunked request produces a handler-side 422 after about 5 seconds, but the stock Local Edge dispatcher still drains/awaits the unfinished body after handler return. The client received no response within an 8-second test deadline. This is **upstream of / outside the application handler's ability to terminate the connection**.
+
+Follow-up branch improvement: the **Cloudflare metadata queue Worker** now rejects an unfinished 12 KB request body after 5 seconds, cancels the reader without awaiting a hostile stream, checks request abort, and returns 408. A new synthetic stalled-stream test checks timeout and verifies no queue write. These are separate from Supabase Edge ingress and do **not** close the Local Edge gateway failure.
+
+**Production pass criteria:** a tested ingress control on the actual entry point (Gateway/runtime/edge that receives client bytes) must bound request size, total stream duration, idle duration and concurrent connections, and must prevent unbounded post-handler draining. Check that clients cannot bypass any proxy by calling the direct Supabase Functions origin; preserve existing JWT/consent/RLS. Repeat incomplete-body probes at both gateway and actual production-equivalent edge without touching customer data. If upstream config is not enforceable in the current hosting plan, **do not enable the private-media endpoint**.
+
+## P0 B — Main protection and separate ONE-4B writer
+
+At read-only audit main was `protected=false`; repository rulesets were empty. The legacy main ONE-4B workflow can write directly to main on matching pushes and lacks the proposed exact owner opt-in. PR #183 stages the reviewed **one-file** correction only, from main. It remains Draft.
+
+**Required independently approved configuration:**
+1. Nominate a real, independent GitHub collaborator with appropriate write/review permissions. Do not invent a reviewer, silently grant admin, or add bypass actors.
+2. Configure active `main` ruleset requiring PR and at least one independent approval, dismissing stale reviews, requiring latest-push approval and thread resolution; disallow deletion and force pushes. See [owner approval package](EVIDENCE_PUBLISHER_OWNER_APPROVAL_PACKAGE.md).
+3. Establish an actual unique always-running, non-deploying PR CI required check; do not invent or require path-skipped check names.
+4. Keep `ONE4B_PATCH_MAIN_WRITE_APPROVED` unset/disabled. Separately approve and independently review a narrow #183 merge before it can change main. Never merge #182 wholesale as a shortcut.
+
+No settings were changed here. No independent reviewer has been verified.
+
+## P0 C — Production migration order and recovery
+
+Read-only live Supabase evidence (2026-11-29): project `mfpdtlxwdbxitgfzdape`, PostgreSQL 17.6, healthy. Referenced public tables (`trade_evidence`, `trade_evidence_images`, `profiles`, `commerce_seo_sites`, `commerce_seo_portfolio_projects`) are present and RLS-enabled. Proposed publisher queue and page-source mapping tables and `evidence_internal.media` **do not exist**. The proposed migrations are **not applied** in the live migration history.
+
+**Exact order and dependency:** `supabase/migrations/20261124_evidence_publisher.sql` first (two private tables and queue FK); then `supabase/migrations/20261126160233_evidence_recovery_local_qa.sql` (references queue table, internal schema, guarded functions and restrictive Storage policies). Existing live UUID/text key columns match the principal referenced types; this is not a full hosted policy or privilege audit. Migration 2 changes existing private-bucket authorization and needs coordinated client/backend release; cannot be treated as an independent safe schema addition.
+
+**No live SQL authorization.** Production backup/recovery remains a gate. Offline synthetic Postgres17 backup+restore and local Auth/Storage fixture tests passed; these cannot prove a restorable **real** production dump including Auth users, Storage metadata or object bytes. Owner must verify encrypted real backup hashes, isolated restore, RPO/RTO, correct scope and an approved forward-fix plan; never `DROP TABLE CASCADE` or restore over newer business transactions. Follow [Free-plan backup/runbook](EVIDENCE_PUBLISHER_FREE_PLAN_BACKUP_AND_MIGRATION_RUNBOOK.md). Do not create a paid branch without a separate cost decision.
+
+## P1 D — App, Environment and credential isolation
+
+A linked GitHub connector exposes one accessible installation, but does **not** prove a complete account-wide installed GitHub Apps/permission/event inventory. Vercel hook inventory was incomplete (prior GET denied). Account/provider scope must be verified before granting any automated write. Both `evidence-draft-pr-protected` and `seo-production-evidence-protected` were last reported with only owner reviewer and `prevent_self_review=false`; **independent approval not proven**. Do not auto-approve or release waiting jobs when editing policy.
+
+Review GitHub App installation on **one specifically approved repository**, short-lived token scopes, non-public secret values, and Action job-level `contents:write` exposure. The proposed `sb_secret_*` Supabase server credential has broad elevated authority despite its name; require separate owner authorization and strict server-only handling. Keep `EVIDENCE_DRAFT_PR_ENVIRONMENT_APPROVED` disabled and `EVIDENCE_PR_DISPATCH_ENABLED` false.
+
+## P1 E — Real images, consent, privacy, retention
+
+Only **metadata and schema** were inspected; no real customer photo, ID, serial number, payment receipt or R2 object was opened. Existing `permission_confirmed`, `privacy_reviewed`, `approved_for_public` flags plus RLS are useful prerequisites, **not** evidence that each image has valid scope-specific consent or that visible PII was redacted.
+
+Require per-image owner review of usage rights, faces, serial numbers, IDs, receipts, EXIF, recognizable PII, transaction claim (`VERIFIED_TRANSACTION` only when actually verified), correct brand/site and page path, withdrawal flow and retention response. Sharp removes metadata; it does not automatically conceal visible information. Public media publication and real-photo website PR remain disabled.
+
+R2 cleanup is deliberately deferred/locked: deletion must preserve sharing/reference safety, exact ETag/owner approval, retention and audit. Revoked or previously downloaded photos cannot be recalled from external copies.
+
+## P1 F — Update current PR identifiers without altering history
+
+Primary runbooks should show #182 as the **current** QA PR and #183 as the **separate** ONE-4B patch. Older #181 entries are historical and can remain only when clearly labeled as historical. This file is the current cross-document gate record. Do not rewrite previous test timestamps/commit SHAs or claim that an old test ran on the new follow-up branch.
+
+## Checklist before any production request
+
+- [x] Main/#182 SHA and Draft status read; ten GitHub workflow runs success.
+- [x] Full 76-file patch inventory and risk classification recorded.
+- [x] Live schema/RLS and migration absence checked read-only.
+- [x] Standalone one-file ONE-4B Draft PR #183 staged.
+- [ ] Follow-up Worker input test completes on GitHub synthetic CI at its new SHA.
+- [ ] Actual Supabase ingress incomplete-body test and concurrency/stream deadlines pass.
+- [ ] Independent reviewer and active main Ruleset / required checks proven.
+- [ ] #183 narrow patch independently approved; #182 full diff split into reviewed release units.
+- [ ] Complete App, Vercel hook, Environment and Secrets scope audit.
+- [ ] Real encrypted production DB/Storage recovery rehearsal and migration receipts approved.
+- [ ] Individual real media consent/PII/retention gates approved.
+- [ ] Separate explicit authorization for each real Migration, credential, Deploy, Publisher activation or website publication.
+
+**Final decision: QA and review work may continue; Production NO-GO.**
