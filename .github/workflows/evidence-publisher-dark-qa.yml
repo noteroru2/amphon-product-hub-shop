@@ -1,0 +1,51 @@
+name: Evidence Publisher Dark Worker QA (READ ONLY)
+
+on:
+  pull_request:
+    paths:
+      - 'workers/evidence-publisher/**'
+      - 'src/lib/evidencePublisherPolicy.ts'
+      - 'src/lib/evidenceSupabaseServerAuth.mjs'
+      - 'tests/evidence-publisher.test.mjs'
+      - 'tests/evidence-worker-security.test.mjs'
+      - '.github/workflows/evidence-publisher-dark-qa.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'workers/evidence-publisher/**'
+      - 'src/lib/evidencePublisherPolicy.ts'
+      - 'src/lib/evidenceSupabaseServerAuth.mjs'
+      - 'tests/evidence-publisher.test.mjs'
+      - 'tests/evidence-worker-security.test.mjs'
+      - '.github/workflows/evidence-publisher-dark-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Node synthetic security tests
+        run: node --test tests/evidence-publisher.test.mjs tests/evidence-worker-security.test.mjs
+      - name: Verify fail-closed Wrangler dark configuration
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            const c=JSON.parse(readFileSync("workers/evidence-publisher/wrangler.jsonc", "utf8"));
+            if(c.name!=="amphon-evidence-publisher" || c.workers_dev!==false ||
+               c.vars?.EVIDENCE_PUBLISHER_ENABLED!=="false" ||
+               c.vars?.EVIDENCE_PR_DISPATCH_ENABLED!=="false" ||
+               c.routes || c.route || c.triggers) process.exit(1);
+          '
+      - name: Wrangler bundle dry run ONLY (no upload/deploy)
+        run: npx wrangler deploy --config workers/evidence-publisher/wrangler.jsonc --dry-run
