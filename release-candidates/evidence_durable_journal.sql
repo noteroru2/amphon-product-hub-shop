@@ -204,7 +204,14 @@ begin
     or octet_length((p->'value')::text)>4096 then raise exception 'EVIDENCE_CHECKPOINT_INVALID'; end if;
   if phase='object' and (jsonb_typeof(p->'value') is distinct from 'object' or nullif(p->'value'->>'etag','') is null)
     then raise exception 'EVIDENCE_CHECKPOINT_INVALID'; end if;
-  if phase in ('tree','commit','branch') and (jsonb_typeof(p->'value') is distinct from 'string' or coalesce(p->>'value','') !~ '^[a-f0-9]{40}
+  if phase in ('tree','commit','branch') and (jsonb_typeof(p->'value') is distinct from 'string' or coalesce(p->>'value','') !~ '^[a-f0-9]{40}$')
+    then raise exception 'EVIDENCE_CHECKPOINT_INVALID'; end if;
+  if phase='pr' and (jsonb_typeof(p->'value') is distinct from 'object'
+    or p->'value'->'draft' is distinct from 'true'::jsonb
+    or coalesce(p->'value'->>'number','') !~ '^[1-9][0-9]*$'
+    or coalesce(p->'value'->>'url','') !~ '^https://github[.]com/[^/]+/[^/]+/pull/[1-9][0-9]*$')
+    then raise exception 'EVIDENCE_CHECKPOINT_INVALID'; end if;
+  if phase='absent' and p->'value' is distinct from 'true'::jsonb then raise exception 'EVIDENCE_CHECKPOINT_INVALID'; end if;
   if o.checkpoints ? phase and o.checkpoints->phase is distinct from p->'value' then raise exception 'EVIDENCE_CHECKPOINT_IMMUTABLE'; end if;
   update evidence_internal.operations set checkpoints=jsonb_set(checkpoints,array[phase],p->'value') where id=o.id returning * into o;
   insert into evidence_internal.audit(operation_id,event) values(o.id,'CHECKPOINT_'||upper(phase));
