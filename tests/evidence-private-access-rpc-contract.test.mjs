@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const sql=readFileSync(new URL('../supabase/migrations/20261129070000_evidence_private_access_rpc_only.sql',import.meta.url),'utf8')
+const sql=readFileSync(new URL('../supabase/migrations/20261129063413_evidence_private_access_rpc_only.sql',import.meta.url),'utf8')
 test('RPC is scoped to authenticated owner/admin current sessions',()=>{
   assert.match(sql,/SECURITY DEFINER[\s\S]*?SET search_path = ''/)
   assert.match(sql,/u\.role NOT IN \('owner','admin'\)/)
