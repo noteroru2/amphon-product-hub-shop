@@ -1,5 +1,7 @@
 # AMPHON Evidence Publisher — release review and blocker repair
 
+> **2026-11-29 current-state notice:** Evidence Publisher current QA review is [Draft PR #182](https://github.com/noteroru2/amphon-product-hub-shop/pull/182); ONE-4B isolated mitigation is [Draft PR #183](https://github.com/noteroru2/amphon-product-hub-shop/pull/183). This file's earlier date/SHA/HOLD statements are historical checkpoints. Refer to [2026-11-29 release readiness](EVIDENCE_PUBLISHER_20261129_RELEASE_READINESS.md) for updated live read-only audit and remaining gates. No merge, production migration, deploy, dispatch, private image access or activation is authorized.
+
 ## Security-first owner approval handoff — 2026-11-27
 
 **QA PUSH HOLD / PR HOLD / PRODUCTION NO-GO.** HEAD remains

@@ -185,6 +185,8 @@ try {
  const anonymousStorage=createClient(api,anon,{auth:{persistSession:false,autoRefreshToken:false}})
  assert.ok((await anonymousStorage.storage.from('trade-evidence-private').download(storagePath)).error)
  assert.ok((await publicClient.storage.from('trade-evidence-private').download(storagePath)).data,'Consented internal preview remains authenticated')
+ assert.ok((await adminClient.storage.from('trade-evidence-private').download(storagePath)).data,
+  'Active admin must retain authenticated preview after restrictive Storage policies')
  assert.ok((await publicClient.storage.from('trade-evidence-private').createSignedUrl(storagePath,60)).error,'No new bearer signed URLs')
  const publicObject=await originalFetch(new URL('/storage/v1/object/public/trade-evidence-private/'+storagePath,api),{redirect:'error'})
  assert.ok(!publicObject.ok,'Private bucket must reject unauthenticated public object route')
@@ -263,6 +265,18 @@ try {
  const {runLocalRecoveryTests}=await import('../tests/helpers/evidence-recovery-local.mjs')
  await runLocalRecoveryTests({api,anon,service,ownerClient:publicClient,ownerId:owner.id,
   ownerToken:userAuth.session.access_token,adminToken:adminAuth.session.access_token,serviceKey,locals,fetchImpl:globalThis.fetch})
+ // Synthetic live-Storage authorization regression: revoke consent and verify that
+ // BOTH owner and admin lose authenticated GET; no signed URL may be minted.
+ // All requests target the isolated local Supabase API; never hosted Production.
+ unwrap(await service.from('trade_evidence').update({permission_confirmed:false}).eq('id',E),
+  'SYNTHETIC_CONSENT_REVOKE')
+ for (const [name,client] of [['owner',publicClient],['admin',adminClient]]) {
+  const revoked=await client.storage.from('trade-evidence-private').download(storagePath)
+  assert.ok(revoked.error,name+' must lose direct Storage GET when consent revoked')
+  const signed=await client.storage.from('trade-evidence-private').createSignedUrl(storagePath,60)
+  assert.ok(signed.error,name+' cannot issue signed URL for revoked private evidence')
+ }
+ console.log('PASS LOCAL STORAGE AUTHZ: owner/admin preview; anon denied; revoked GET and signed URL denied')
  console.log('PASS LOCAL SUPABASE E2E: real Auth/RLS/PostgREST/private Storage, '+queued.length+' queues, Sharp -> simulated private R2 only')
 }finally {
  globalThis.fetch=originalFetch

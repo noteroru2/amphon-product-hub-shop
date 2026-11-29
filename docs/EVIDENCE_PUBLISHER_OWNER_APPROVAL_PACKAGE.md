@@ -1,5 +1,7 @@
 # AMPHON Evidence Publisher — security-first owner approval package
 
+**Current status (2026-11-29):** [Draft PR #182](https://github.com/noteroru2/amphon-product-hub-shop/pull/182) is the current Evidence QA review; [Draft PR #183](https://github.com/noteroru2/amphon-product-hub-shop/pull/183) is the separate one-file ONE-4B security fix. Both are **DO NOT MERGE / NO PRODUCTION**. See [2026-11-29 release readiness and live schema audit](EVIDENCE_PUBLISHER_20261129_RELEASE_READINESS.md). Historical PR #181 references and older QA SHAs below remain historical records, not current activation approval.
+
 Prepared 2026-11-27, Asia/Bangkok. **PROPOSAL ONLY: QA PUSH HOLD / PR HOLD /
 PRODUCTION NO-GO.** No remote settings, workflow execution or production changes
 are authorized by this document. A configuration proposal is not an applied

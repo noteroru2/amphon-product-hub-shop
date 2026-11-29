@@ -28,19 +28,38 @@ function configuration(env) {
     throw Error('WORKER_NOT_CONFIGURED')
 }
 async function body(request) {
+  // Application-level guard only: the upstream gateway MUST independently bound
+  // unfinished client streams before/after handler execution.
   if(Number(request.headers.get('content-length')||0)>12000)throw Error('BODY_TOO_LARGE')
   if(!request.body)throw Error('BODY_INVALID')
   const reader=request.body.getReader(),parts=[]
-  let total=0
+  let total=0,deadlineTimer
+  const timeout=new Promise((_resolve,reject)=>{
+    deadlineTimer=setTimeout(()=>reject(Error('BODY_TIMEOUT')),5000)
+  })
+  let rejectAborted
+  const aborted=new Promise((_resolve,reject)=>{rejectAborted=reject})
+  const onAbort=()=>rejectAborted(Error('BODY_TIMEOUT'))
+  request.signal.addEventListener('abort',onAbort,{once:true})
   try {
+    if(request.signal.aborted)throw Error('BODY_TIMEOUT')
     while(true) {
-      const {done,value}=await reader.read()
+      const {done,value}=await Promise.race([reader.read(),timeout,aborted])
+      if(request.signal.aborted)throw Error('BODY_TIMEOUT')
       if(done)break
       total+=value.byteLength
-      if(total>12000){await reader.cancel();throw Error('BODY_TOO_LARGE')}
+      if(total>12000)throw Error('BODY_TOO_LARGE')
       parts.push(value)
     }
-  }finally {reader.releaseLock()}
+  } catch(error) {
+    // Don't wait indefinitely for a hostile client to acknowledge cancellation.
+    void reader.cancel().catch(()=>{})
+    throw error
+  } finally {
+    clearTimeout(deadlineTimer)
+    request.signal.removeEventListener('abort',onAbort)
+    reader.releaseLock()
+  }
   const bytes=new Uint8Array(total)
   let offset=0
   for(const part of parts){bytes.set(part,offset);offset+=part.length}
@@ -196,7 +215,7 @@ export default {
       'TARGET_COUNT_INVALID','TARGET_INVALID','SITE_INVALID','PAGE_PATH_INVALID','DUPLICATE_TARGET',
       'EVIDENCE_NOT_FOUND','EVIDENCE_APPROVAL_REQUIRED','IMAGE_NOT_APPROVED','SITE_NOT_VERIFIED',
       'CANCELLED_REQUEST_REQUIRES_NEW_REVIEW','QUEUE_NOT_FOUND','DRAFT_PR_REQUIRES_REVIEW','QUEUE_STATE_CHANGED'])
-    const status=code==='UNAUTHORIZED'?401:code==='FORBIDDEN'?403:client.has(code)?422:500
+    const status=code==='UNAUTHORIZED'?401:code==='FORBIDDEN'?403:code==='BODY_TIMEOUT'?408:client.has(code)?422:500
     return cors(json({error:status===500?'PUBLISHER_FAILED':code},status),origin)
   }
  }

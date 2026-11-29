@@ -1,6 +1,10 @@
 # AMPHON Evidence Publisher — Free-plan production database migration runbook
 
-**Status 2026-11-26:** PREPARATION ONLY; NO approval to execute live DDL/DML or to touch customer media. PR #181 remains Draft; `EVIDENCE_DRAFT_PR_ENVIRONMENT_APPROVED=DISABLED`. This document is not authorization to deploy or create a privileged credential.
+**Current status (2026-11-29):** [Draft PR #182](https://github.com/noteroru2/amphon-product-hub-shop/pull/182) is the current Evidence QA review; [Draft PR #183](https://github.com/noteroru2/amphon-product-hub-shop/pull/183) is the separate one-file ONE-4B security fix. Both are **DO NOT MERGE / NO PRODUCTION**. See [2026-11-29 release readiness and live schema audit](EVIDENCE_PUBLISHER_20261129_RELEASE_READINESS.md). Historical PR #181 references and older QA SHAs below remain historical records, not current activation approval.
+
+**Status 2026-11-26:** PREPARATION ONLY; NO approval to execute live DDL/DML or to touch customer media. Current QA PR #182 remains Draft (#181 historical); `EVIDENCE_DRAFT_PR_ENVIRONMENT_APPROVED=DISABLED`. This document is not authorization to deploy or create a privileged credential.
+
+**2026-11-29 owner rehearsal update (later evidence supersedes the historical no-backup statement below):** The owner reported a real SQL backup restored into isolated-network Windows Docker PostgreSQL 17.12 (14 Auth users, one private Storage metadata object, one evidence and one evidence-image row), with **324 FK** checks passed, and recovered all 3 original `storage.objects` policies separately via the table-owner role. A private image's local file-copy test matched its prior SHA-256. This proves a **limited local database and file-copy recovery**, not a complete VM-isolated application recovery: the dedicated disconnected Linux VM described in the companion offline runbook has **not** been demonstrated; live Auth/Storage API behavior, full object inventory, off-host encryption and RPO/RTO remain unverified. See [the sanitized owner receipt](EVIDENCE_OWNER_BACKUP_RESTORE_RECEIPT_20261129.md). Do not commit backups or customer hashes into public GitHub. Production SQL, Deploy and Publisher remain **NO-GO**.
 
 ## Grounded production inventory (read-only, 2026-11-26)
 
@@ -12,7 +16,7 @@
 
 ## BLOCKER: Free-plan backup and recovery
 
-Official Supabase backup documentation (https://supabase.com/docs/guides/platform/backups) says **daily managed backups are provided for Pro, Team and Enterprise**, not the Free plan. PITR is a paid add-on, not available on this Free subscription. **No verified, restorable backup snapshot exists in our audit evidence.** Before any production migration, the owner must create, protect and rehearse an independent **local backup**. Do NOT upgrade a plan or buy a backup service without explicit consent.
+Official Supabase backup documentation (https://supabase.com/docs/guides/platform/backups) says **daily managed backups are provided for Pro, Team and Enterprise**, not the Free plan. PITR is a paid add-on, not available on this Free subscription. **At this original 2026-11-26 audit, no verified restorable snapshot had been provided.** This historical finding is partially superseded by the owner's 2026-11-29 local restore transcript; see the dated update above. Comprehensive recovery readiness is still pending. Before any production migration, the owner must create, protect and rehearse an independent **local backup**. Do NOT upgrade a plan or buy a backup service without explicit consent.
 
 Supabase database backup covers **database metadata but not Storage object bytes**. `supabase db dump` has managed-schema exclusions; explicitly inspect whether Auth and Storage metadata needed for a full recovery are included. Never claim the resulting dump can restore all Auth users or photographs until a restore proves it. This evidence migration only creates two private tables, but AMPHON must not lose unrelated business data during disaster recovery.
 

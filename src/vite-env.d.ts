@@ -11,6 +11,7 @@ interface ImportMetaEnv {
   readonly VITE_ONE2C_ENRICHMENT_ENABLED?: string
   readonly VITE_AI_BUYER_API?: string
   readonly VITE_EVIDENCE_PUBLISHER_API?: string
+  readonly VITE_EVIDENCE_PRIVATE_MEDIA_API?: string
 }
 
 interface ImportMeta {

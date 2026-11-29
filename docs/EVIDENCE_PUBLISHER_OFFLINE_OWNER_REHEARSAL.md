@@ -1,5 +1,7 @@
 # Owner-only offline recovery rehearsal
 
+> **2026-11-29 current-state notice:** Evidence Publisher current QA review is [Draft PR #182](https://github.com/noteroru2/amphon-product-hub-shop/pull/182); ONE-4B isolated mitigation is [Draft PR #183](https://github.com/noteroru2/amphon-product-hub-shop/pull/183). This file's earlier date/SHA/HOLD statements are historical checkpoints. Refer to [2026-11-29 release readiness](EVIDENCE_PUBLISHER_20261129_RELEASE_READINESS.md) for updated live read-only audit and remaining gates. No merge, production migration, deploy, dispatch, private image access or activation is authorized.
+
 Prepared 2026-11-26. This procedure is not authorization to access Production,
 export another backup, enable Publisher, stage to R2, or publish a photograph.
 The agent must never open the owner's real backup. All automated development

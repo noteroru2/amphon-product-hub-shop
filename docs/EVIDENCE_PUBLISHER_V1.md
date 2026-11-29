@@ -1,4 +1,6 @@
-# AMPHON Evidence Publisher — no-additional-paid-services architecture (P0 / Draft PR #181)
+# AMPHON Evidence Publisher — no-additional-paid-services architecture (P0 / Draft PR #182)
+
+**Current status (2026-11-29):** [Draft PR #182](https://github.com/noteroru2/amphon-product-hub-shop/pull/182) is the current Evidence QA review; [Draft PR #183](https://github.com/noteroru2/amphon-product-hub-shop/pull/183) is the separate one-file ONE-4B security fix. Both are **DO NOT MERGE / NO PRODUCTION**. See [2026-11-29 release readiness and live schema audit](EVIDENCE_PUBLISHER_20261129_RELEASE_READINESS.md). Historical PR #181 references and older QA SHAs below remain historical records, not current activation approval.
 
 **Status:** All code in the unmerged Draft PR. No Production deploy, no Supabase Production SQL, no public image. Supabase paid development branch is **not** created or required.
 
@@ -72,7 +74,7 @@ client/backend release require separate owner approval.
 ## Protected Environment safety and hard stop
 
 - The production-use workflow includes a read-only GitHub Environment verification step `scripts/evidence-protected-env-preflight.mjs` before any image processing or PR write. It **rejects** an Environment with no `required_reviewers` rule or zero reviewers. If GitHub denies the environment metadata read (403/404), it fails closed. Unit tests exercise those denials.
-- **GitHub limitation:** `workflow_dispatch` cannot be triggered while its workflow file exists only in Draft PR #181. GitHub requires the workflow file to exist on the default branch. Do not try to bypass this by merging without owner authorization. The code and synthetic tests can pass while the execution workflow remains inactive.
+- **GitHub limitation:** `workflow_dispatch` cannot be triggered while its workflow file exists only in Draft PR #182. GitHub requires the workflow file to exist on the default branch. Do not try to bypass this by merging without owner authorization. The code and synthetic tests can pass while the execution workflow remains inactive.
 - The connected GitHub app in this chat does not expose an Environment/Secrets management API. Required reviewers and protected credentials therefore **cannot be asserted to be configured** until read back in a user-approved GitHub setup step. Never paste secrets into a chat or commit them to Git.
 - On the GitHub public repository, navigate Settings → Environments → `evidence-draft-pr-protected`, enable Required Reviewers, then add only the narrowly-scoped secrets to that Environment. Environment activation must be tested before any real protected job; **do not run it as part of this no-deploy PR**.
 - No fees from Supabase Preview Branch are incurred. GitHub Actions and Cloudflare R2 must remain within their actual free allocations; do not assume usage is always unlimited/free.

@@ -71,3 +71,30 @@ test('Worker cancellation uses conditional status update and refuses an executio
   assert.equal(race?result.error:result.private_media_cleanup,race?'QUEUE_STATE_CHANGED':'DEFERRED_LOCKED_REVIEW')
  })
 })
+
+test('Worker fails closed on an unfinished chunked body without a queue write',async()=>{
+ await exercise({},async({calls})=>{
+  let cancelled=false,guard
+  const stream=new ReadableStream({
+   start(controller){controller.enqueue(new TextEncoder().encode('{'))},
+   cancel(){cancelled=true}
+  })
+  const request=new Request('https://worker.invalid/api/stage',{
+   method:'POST',
+   headers:{origin:env.ALLOWED_ORIGINS,authorization:'Bearer synthetic-session'},
+   body:stream,duplex:'half'
+  })
+  const started=Date.now()
+  try {
+   const response=await Promise.race([
+    worker.fetch(request,env),
+    new Promise((_resolve,reject)=>{guard=setTimeout(()=>reject(Error('UNBOUNDED_WORKER_BODY')),7000)})
+   ])
+   assert.equal(response.status,408)
+   assert.equal((await response.json()).error,'BODY_TIMEOUT')
+   assert.ok(Date.now()-started>=4500)
+   assert.ok(cancelled)
+   assert.ok(!calls.some(c=>c.method==='POST'))
+  }finally{clearTimeout(guard)}
+ })
+})

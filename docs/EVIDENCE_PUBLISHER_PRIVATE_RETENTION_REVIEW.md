@@ -1,5 +1,7 @@
 # AMPHON Evidence Publisher: private-media cancellation and retention gate
 
+**Current status (2026-11-29):** [Draft PR #182](https://github.com/noteroru2/amphon-product-hub-shop/pull/182) is the current Evidence QA review; [Draft PR #183](https://github.com/noteroru2/amphon-product-hub-shop/pull/183) is the separate one-file ONE-4B security fix. Both are **DO NOT MERGE / NO PRODUCTION**. See [2026-11-29 release readiness and live schema audit](EVIDENCE_PUBLISHER_20261129_RELEASE_READINESS.md). Historical PR #181 references and older QA SHAs below remain historical records, not current activation approval.
+
 Latest release gate updates: [release review](EVIDENCE_PUBLISHER_RELEASE_REVIEW.md).
 Guarded test fixture sources now live outside migration discovery. Actual
 historical Hub upload/list/preview/download/delete and revoke/reapprove passed;
@@ -102,7 +104,7 @@ coordinated backend/client deployment, isolated provider validation, actual poli
 and credential provisioning, old-client/signed-URL handling and any irreversible
 deletion. None was performed or requested as part of this local review.
 
-**State:** code review / unmerged Draft PR #181; **NO PRODUCTION CHANGES**.
+**State:** current unmerged Draft PR #182; earlier PR #181 is historical; **NO PRODUCTION CHANGES**.
 
 **Current status (2026-11-27):** the disabled local implementation described in
 the final section below supersedes the historical "NOT BUILT" design and

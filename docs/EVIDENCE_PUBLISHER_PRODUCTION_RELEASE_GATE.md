@@ -1,6 +1,8 @@
 # AMPHON Evidence Publisher — production release gate (NOT AUTHORIZED)
 
-**Scope:** Evidence Publisher Draft PR #181. This is a release checklist and audit record, NOT permission to merge, deploy, access real customer photos, or alter live SQL. The owner requires a separate explicit authorization for each operation. This project must remain within existing free quotas; do not create a paid Supabase preview branch.
+**Current status (2026-11-29):** [Draft PR #182](https://github.com/noteroru2/amphon-product-hub-shop/pull/182) is the current Evidence QA review; [Draft PR #183](https://github.com/noteroru2/amphon-product-hub-shop/pull/183) is the separate one-file ONE-4B security fix. Both are **DO NOT MERGE / NO PRODUCTION**. See [2026-11-29 release readiness and live schema audit](EVIDENCE_PUBLISHER_20261129_RELEASE_READINESS.md). Historical PR #181 references and older QA SHAs below remain historical records, not current activation approval.
+
+**Scope:** Current Evidence Publisher Draft PR #182 (PR #181 is historical). This is a release checklist and audit record, NOT permission to merge, deploy, access real customer photos, or alter live SQL. The owner requires a separate explicit authorization for each operation. This project must remain within existing free quotas; do not create a paid Supabase preview branch.
 
 ## Verified READ-ONLY on 2026-11-25
 
@@ -16,7 +18,7 @@
 ## Required GO / NO-GO gates
 
 **Gate A: Code & CI — DO NOT ASSUME PASS UNTIL THE LATEST HEAD CI IS GREEN.**
-- Review only the exact head SHA of Draft PR #181, full Hub build, Worker `wrangler --dry-run`, owner/consent image tests, R2 S3 SigV4 key scope, cancellation race guard, GitHub Environment API preflight, synthetic Supabase Local Auth/Storage and disposable Postgres17 RLS/migration.
+- Review only the exact head SHA of Draft PR #182, full Hub build, Worker `wrangler --dry-run`, owner/consent image tests, R2 S3 SigV4 key scope, cancellation race guard, GitHub Environment API preflight, synthetic Supabase Local Auth/Storage and disposable Postgres17 RLS/migration.
 - The GitHub Environment preflight needs `GITHUB_TOKEN` `actions: read` in addition to `contents: read`, per GitHub's GET /environments documentation. It must fail closed on inaccessible or missing reviewers.
 
 **Gate B: Supabase schema — requires separate Production SQL approval.**
@@ -41,7 +43,7 @@
 - On cancellation the Worker only updates queue metadata; R2 cleanup remains `DEFERRED_LOCKED_REVIEW` until an separately approved retention design protects shared keys.
 
 **Gate F: Merge, Deploy and public release — each requires new owner approval.**
-- `workflow_dispatch` on default branch cannot run the new protected workflow while it is only present in Draft PR #181. Do not bypass this through an unapproved merge.
+- `workflow_dispatch` on default branch cannot run the new protected workflow while it is only present in Draft PR #182. Do not bypass this through an unapproved merge.
 - Hub/Worker Deploy, Production DDL, website Draft PR creation, website Merge/Deploy and any public image publication are independent decisions and require independent owner authorization. None are authorized by this checklist.
 
 ## Explicit hard-stop
