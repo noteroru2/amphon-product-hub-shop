@@ -57,24 +57,43 @@ export async function toPrivateWebp(bytes) {
   return output
 }
 
-async function boundedRead(response) {
+// A transport AbortSignal does not guarantee that a misbehaving response-body
+// stream settles. Own the read deadline and release the reader on every path.
+export async function boundedRead(response,{timeoutMs=15000,signal}={}) {
   if(!response.ok)fail('STORAGE_DOWNLOAD_FAILED')
   const mime=(response.headers.get('content-type')||'').toLowerCase()
-  if(!/^image\/(jpeg|png|webp)(?:;|$)/.test(mime))fail('STORAGE_MIME_INVALID')
+  if(!/^image\\/(jpeg|png|webp)(?:;|$)/.test(mime))fail('STORAGE_MIME_INVALID')
   const stated=Number(response.headers.get('content-length')||0)
   if(!Number.isFinite(stated)||stated<0||stated>MAX_BYTES)fail('STORAGE_SIZE_INVALID')
   if(!response.body)fail('STORAGE_BODY_MISSING')
+  if(!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000)fail('STORAGE_DEADLINE_INVALID')
   const reader=response.body.getReader()
-  const parts=[];let total=0
+  let timeoutHandle,abortedReject,complete=false,total=0
+  const parts=[]
+  const timeout=new Promise((_resolve,reject)=>{
+    timeoutHandle=setTimeout(()=>reject(Error('STORAGE_STREAM_TIMED_OUT')),timeoutMs)
+  })
+  const aborted=new Promise((_resolve,reject)=>{abortedReject=reject})
+  const onAbort=()=>abortedReject(Error('STORAGE_STREAM_ABORTED'))
+  signal?.addEventListener('abort',onAbort,{once:true})
   try {
+    if(signal?.aborted)throw Error('STORAGE_STREAM_ABORTED')
     while(true) {
-      const {done,value}=await reader.read()
-      if(done)break
+      const {done,value}=await Promise.race([reader.read(),timeout,aborted])
+      if(signal?.aborted)throw Error('STORAGE_STREAM_ABORTED')
+      if(done){complete=true;break}
       total+=value.byteLength
       if(total>MAX_BYTES)fail('STORAGE_SIZE_INVALID')
       parts.push(value)
     }
-  }finally {reader.releaseLock()}
+  }catch{
+    fail('STORAGE_READ_FAILED_OR_TIMED_OUT')
+  }finally {
+    clearTimeout(timeoutHandle)
+    signal?.removeEventListener('abort',onAbort)
+    if(!complete)void reader.cancel().catch(()=>{})
+    reader.releaseLock()
+  }
   const joined=new Uint8Array(total)
   let offset=0;for(const part of parts){joined.set(part,offset);offset+=part.length}
   return joined
