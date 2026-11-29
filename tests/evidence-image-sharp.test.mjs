@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import worker from '../workers/evidence-publisher/index.mjs'
-import {stagePrivateEvidenceImage as stageSyntheticImage,toPrivateWebp,privateImageRemote,signedPrivateR2Put,parseImageArgs} from '../scripts/evidence-image-sharp.mjs'
+import {stagePrivateEvidenceImage as stageSyntheticImage,toPrivateWebp,privateImageRemote,signedPrivateR2Put,parseImageArgs,boundedRead} from '../scripts/evidence-image-sharp.mjs'
 // These original isolated policy tests deliberately use in-memory stores. The
 // actual server adapter always requires the persistent SQL operation journal.
 const stagePrivateEvidenceImage=(id,options)=>stageSyntheticImage(id,{...options,store:{syntheticOnly:true,...options.store}})
@@ -302,4 +302,36 @@ test('synthetic Hub -> Worker queue for two sites -> protected Sharp stage; no i
   assert.ok(uploads.every(u=>u.key===key))
   assert.ok(uploads.every(u=>u.webp.subarray(0,4).toString()==='RIFF'))
  }finally{globalThis.fetch=originalFetch}
+})
+
+test('Storage stream deadline fails closed on incomplete response without waiting for transport abort',async()=>{
+ let cancelled=false
+ const source=new ReadableStream({
+  start(controller){controller.enqueue(new Uint8Array([0x52,0x49,0x46,0x46]))},
+  cancel(){cancelled=true}
+ })
+ const response=new Response(source,{status:200,headers:{'content-type':'image/jpeg'}})
+ const started=performance.now()
+ await assert.rejects(boundedRead(response,{timeoutMs:25}),/EVIDENCE_IMAGE_STORAGE_READ_FAILED_OR_TIMED_OUT/)
+ assert.ok(performance.now()-started<1000,'Stalled body must not hold CI runner')
+ assert.equal(cancelled,true)
+})
+
+test('Storage reader returns completed synthetic bytes and preserves upper byte limit',async()=>{
+ const good=new Uint8Array([1,2,3,4,5])
+ assert.deepEqual(await boundedRead(new Response(good,{status:200,headers:{'content-type':'image/png'}}),{timeoutMs:1000}),good)
+ await assert.rejects(boundedRead(new Response(new Uint8Array(8*1024*1024+1),{
+  status:200,headers:{'content-type':'image/png'}
+ }),{timeoutMs:1000}),/STORAGE_SIZE_INVALID|STORAGE_READ_FAILED_OR_TIMED_OUT/)
+})
+
+test('Storage reader aborts safely without awaiting an unresponsive upstream',async()=>{
+ const controller=new AbortController()
+ let cancelled=false
+ const source=new ReadableStream({cancel(){cancelled=true}})
+ const response=new Response(source,{status:200,headers:{'content-type':'image/png'}})
+ const pending=boundedRead(response,{timeoutMs:1000,signal:controller.signal})
+ controller.abort()
+ await assert.rejects(pending,/EVIDENCE_IMAGE_STORAGE_READ_FAILED_OR_TIMED_OUT/)
+ assert.equal(cancelled,true)
 })
