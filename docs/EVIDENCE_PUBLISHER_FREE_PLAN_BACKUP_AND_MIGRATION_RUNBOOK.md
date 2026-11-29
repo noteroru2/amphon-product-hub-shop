@@ -1,6 +1,8 @@
 # AMPHON Evidence Publisher — Free-plan production database migration runbook
 
-**Status 2026-11-26:** PREPARATION ONLY; NO approval to execute live DDL/DML or to touch customer media. PR #181 remains Draft; `EVIDENCE_DRAFT_PR_ENVIRONMENT_APPROVED=DISABLED`. This document is not authorization to deploy or create a privileged credential.
+**Current status (2026-11-29):** [Draft PR #182](https://github.com/noteroru2/amphon-product-hub-shop/pull/182) is the current Evidence QA review; [Draft PR #183](https://github.com/noteroru2/amphon-product-hub-shop/pull/183) is the separate one-file ONE-4B security fix. Both are **DO NOT MERGE / NO PRODUCTION**. See [2026-11-29 release readiness and live schema audit](EVIDENCE_PUBLISHER_20261129_RELEASE_READINESS.md). Historical PR #181 references and older QA SHAs below remain historical records, not current activation approval.
+
+**Status 2026-11-26:** PREPARATION ONLY; NO approval to execute live DDL/DML or to touch customer media. Current QA PR #182 remains Draft (#181 historical); `EVIDENCE_DRAFT_PR_ENVIRONMENT_APPROVED=DISABLED`. This document is not authorization to deploy or create a privileged credential.
 
 ## Grounded production inventory (read-only, 2026-11-26)
 
