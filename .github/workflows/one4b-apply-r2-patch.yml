@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths:
+      # Changing this workflow must not itself trigger a privileged writer.
       - 'scripts/apply-one4b-r2-patch.mjs'
-      - '.github/workflows/one4b-apply-r2-patch.yml'
 
 permissions:
   contents: read
