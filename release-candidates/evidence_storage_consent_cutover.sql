@@ -36,4 +36,3 @@ using(bucket_id='trade-evidence-private' and
  (storage.allow_any_operation(array['object.delete','object.delete_many']) and evidence_internal.source_operator()) or
  (storage.allow_only_operation('object.get_authenticated') and evidence_internal.source_read_allowed(name))));
 create policy evidence_source_anon_denial on storage.objects as restrictive for select to anon using(bucket_id<>'trade-evidence-private');
-
