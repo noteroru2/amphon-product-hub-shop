@@ -1,0 +1,38 @@
+name: Evidence Journal PostgreSQL Lab (SYNTHETIC ONLY)
+on:
+  pull_request:
+    paths:
+      - 'release-candidates/evidence_durable_journal.sql'
+      - 'tests/sql/evidence-durable-journal-lab.sql'
+      - 'tests/evidence-durable-journal-candidate.test.mjs'
+      - '.github/workflows/evidence-journal-postgres-lab.yml'
+permissions:
+  contents: read
+jobs:
+  journal-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: evidence_synthetic
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d evidence_synthetic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Static candidate isolation tests
+        run: node --test tests/evidence-durable-journal-candidate.test.mjs
+      - name: Execute SQL with disposable PostgreSQL
+        env:
+          PGPASSWORD: synthetic_only
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -h 127.0.0.1 -U postgres -d evidence_synthetic -X -v ON_ERROR_STOP=1 -f tests/sql/evidence-durable-journal-lab.sql
