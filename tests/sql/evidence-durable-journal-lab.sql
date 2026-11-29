@@ -45,5 +45,47 @@ BEGIN
  IF public.evidence_operation('lookup',jsonb_build_object('op_key','STAGE:'||k)) ? 'token' THEN RAISE EXCEPTION 'lookup exposes token'; END IF;
 END $$;
 RESET ROLE;
+-- PR lifecycle and owner-approved recovery after a durable STAGE receipt.
+SET LOCAL ROLE service_role;
+SELECT public.evidence_operation('begin',jsonb_build_object(
+ 'kind','PR','op_key','PR:00000000-0000-4000-8000-000000000005',
+ 'key','evidence/00000000-0000-4000-8000-000000000003/00000000-0000-4000-8000-000000000004.webp',
+ 'request_id','00000000-0000-4000-8000-000000000005','fingerprint',repeat('c',64),
+ 'token','00000000-0000-4000-8000-000000000007'))->>'id' AS operation_id \gset
+SELECT set_config('test.operation_id', :'operation_id', true);
+DO $$
+DECLARE args jsonb:=jsonb_build_object('id',current_setting('test.operation_id'),'token','00000000-0000-4000-8000-000000000007');
+BEGIN
+ BEGIN PERFORM public.evidence_operation('finish',args); RAISE EXCEPTION 'unexpected success'; EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'EVIDENCE_PR_NOT_VERIFIED' THEN RAISE; END IF; END;
+ PERFORM public.evidence_operation('checkpoint',args||jsonb_build_object('phase','commit','value',repeat('d',40)));
+ BEGIN PERFORM public.evidence_operation('checkpoint',args||jsonb_build_object('phase','commit','value',repeat('e',40))); RAISE EXCEPTION 'unexpected success'; EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'EVIDENCE_CHECKPOINT_IMMUTABLE' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.evidence_operation('checkpoint',args||'{"phase":"pr","value":{"draft":false,"number":1,"url":"https://github.com/example/synthetic/pull/1"}}'::jsonb); RAISE EXCEPTION 'unexpected success'; EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'EVIDENCE_CHECKPOINT_INVALID' THEN RAISE; END IF; END;
+ PERFORM public.evidence_operation('uncertain',args);
+ BEGIN PERFORM public.evidence_operation('begin',jsonb_build_object('kind','PR','op_key','PR:00000000-0000-4000-8000-000000000005','key','evidence/00000000-0000-4000-8000-000000000003/00000000-0000-4000-8000-000000000004.webp','request_id','00000000-0000-4000-8000-000000000005','fingerprint',repeat('c',64),'token','00000000-0000-4000-8000-000000000008')); RAISE EXCEPTION 'unexpected success'; EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'EVIDENCE_OPERATION_BUSY_QUIESCENT_OWNER_RECOVERY_REQUIRED' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+SELECT set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000002',true);
+SELECT public.evidence_owner_approve('RECOVER','evidence/00000000-0000-4000-8000-000000000003/00000000-0000-4000-8000-000000000004.webp',:'operation_id'::uuid,null,true) AS approval_id \gset
+SELECT set_config('test.approval_id', :'approval_id', true);
+RESET ROLE;
+SET LOCAL ROLE service_role;
+DO $$
+DECLARE args jsonb:=jsonb_build_object('id',current_setting('test.operation_id'),'token','00000000-0000-4000-8000-000000000008'); op jsonb;
+BEGIN
+ op:=public.evidence_operation('begin',jsonb_build_object('kind','PR','op_key','PR:00000000-0000-4000-8000-000000000005','key','evidence/00000000-0000-4000-8000-000000000003/00000000-0000-4000-8000-000000000004.webp','request_id','00000000-0000-4000-8000-000000000005','fingerprint',repeat('c',64),'token','00000000-0000-4000-8000-000000000008','approval',current_setting('test.approval_id')));
+ IF op->>'id' IS DISTINCT FROM current_setting('test.operation_id') OR op->'recovered' IS DISTINCT FROM 'true'::jsonb OR op->'checkpoints'->>'commit' IS DISTINCT FROM repeat('d',40) THEN RAISE EXCEPTION 'recovery receipt mismatch'; END IF;
+ BEGIN PERFORM public.evidence_operation('assert',args||'{"token":"00000000-0000-4000-8000-000000000007"}'::jsonb); RAISE EXCEPTION 'unexpected success'; EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'EVIDENCE_OPERATION_FENCED' THEN RAISE; END IF; END;
+ PERFORM public.evidence_operation('checkpoint',args||'{"phase":"pr","value":{"draft":true,"number":1,"url":"https://github.com/example/synthetic/pull/1"}}'::jsonb);
+ IF public.evidence_operation('finish',args)->>'state' IS DISTINCT FROM 'DONE' THEN RAISE EXCEPTION 'PR finish failed'; END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.commerce_evidence_publication_requests WHERE id='00000000-0000-4000-8000-000000000005' AND status='DRAFT_PR_OPEN' AND draft_pr_number=1 AND draft_commit_sha=repeat('d',40)) THEN RAISE EXCEPTION 'queue receipt mismatch'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM evidence_internal.approvals WHERE id=current_setting('test.approval_id')::uuid AND used) THEN RAISE EXCEPTION 'approval not consumed'; END IF;
+ IF EXISTS(SELECT 1 FROM evidence_internal.media WHERE busy IS NOT NULL) THEN RAISE EXCEPTION 'reservation not released'; END IF;
+END $$;
+\echo SYNTHETIC_PR_RECOVERY_PASS
 ROLLBACK;
 \echo SYNTHETIC_JOURNAL_SQL_PASS
