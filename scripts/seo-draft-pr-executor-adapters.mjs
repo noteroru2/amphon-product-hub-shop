@@ -32,6 +32,7 @@ async function jsonRequest(url, { method='GET', body, headers={}, allow404=false
     headers:{'Accept':'application/json',...headers,...(body?{'Content-Type':'application/json'}:{})},
     ...(body?{body:JSON.stringify(body)}:{}),
     signal:AbortSignal.timeout(20000),
+    redirect:'error',
   })
   if (allow404 && response.status===404) return null
   if (!response.ok) throw Error('SEO_DRAFT_PR_REMOTE_REQUEST_FAILED_'+response.status)
