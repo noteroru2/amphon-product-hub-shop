@@ -1,6 +1,8 @@
 # AMPHON Evidence Publisher — 2026-11-29 release readiness and security gate register
 
 **Status: PRODUCTION NO-GO. Review-only follow-up to Draft PR #182.**
+
+**Owner real-backup update (2026-11-29):** The owner provided successful Local SQL restore, 324-FK audit, private-object file-copy hash check and local recovery of the three existing Storage policies. See [sanitized owner recovery receipt](EVIDENCE_OWNER_BACKUP_RESTORE_RECEIPT_20261129.md) for exact tested and untested scope. The strict disconnected-VM rehearsal and application-level Storage API authorization tests remain outstanding. Do **not** interpret owner-reported logs as an independent live inspection of the original backup or Production release approval.
 This document does **not** approve any merge, deployment, production migration, credential creation, real-customer photo access, publication, GitHub workflow dispatch, retention deletion, or feature-flag activation.
 
 - Central repository: `noteroru2/amphon-product-hub-shop`
@@ -38,7 +40,7 @@ Follow-up branch improvement: the **Cloudflare metadata queue Worker** now rejec
 
 ## P0 B — Main protection and separate ONE-4B writer
 
-At read-only audit main was `protected=false`; repository rulesets were empty. The legacy main ONE-4B workflow can write directly to main on matching pushes and lacks the proposed exact owner opt-in. PR #183 stages the reviewed **one-file** correction only, from main. It remains Draft.
+The earlier read-only audit reported an unprotected main. **Updated read-only GitHub check 2026-11-29:** the `AMPHON-MAIN-PROTECTION` Ruleset (ID `28318161`) is now **active** on `main` with PR enforcement, non-fast-forward/deletion protections and a required `static-checks` status. [PR #185](https://github.com/noteroru2/amphon-product-hub-shop/pull/185) merged the read-only, always-on PR CI workflow to main (`702ce0b78d318e8eedbd765a9cf030d165d4610a`). **The Ruleset still has zero required reviewers**; stale-review dismissal, last-push approval and thread resolution are all disabled. A present Ruleset is **not** an independent human approval gate. The legacy main ONE-4B workflow can still write directly to main on matching pushes and lacks the proposed exact owner opt-in. PR #183 stages the reviewed **one-file** correction only, from main. It remains Draft.
 
 **Required independently approved configuration:**
 1. Nominate a real, independent GitHub collaborator with appropriate write/review permissions. Do not invent a reviewer, silently grant admin, or add bypass actors.
@@ -46,7 +48,7 @@ At read-only audit main was `protected=false`; repository rulesets were empty. T
 3. Establish an actual unique always-running, non-deploying PR CI required check; do not invent or require path-skipped check names.
 4. Keep `ONE4B_PATCH_MAIN_WRITE_APPROVED` unset/disabled. Separately approve and independently review a narrow #183 merge before it can change main. Never merge #182 wholesale as a shortcut.
 
-No settings were changed here. No independent reviewer has been verified.
+No GitHub protection settings were changed by this QA document update. The Ruleset is now active but **independent approval has not been verified**; this P0 blocker remains open.
 
 ## P0 C — Production migration order and recovery
 
@@ -54,7 +56,7 @@ Read-only live Supabase evidence (2026-11-29): project `mfpdtlxwdbxitgfzdape`, P
 
 **Exact order and dependency:** `supabase/migrations/20261124_evidence_publisher.sql` first (two private tables and queue FK); then `supabase/migrations/20261126160233_evidence_recovery_local_qa.sql` (references queue table, internal schema, guarded functions and restrictive Storage policies). Existing live UUID/text key columns match the principal referenced types; this is not a full hosted policy or privilege audit. Migration 2 changes existing private-bucket authorization and needs coordinated client/backend release; cannot be treated as an independent safe schema addition.
 
-**No live SQL authorization.** Production backup/recovery remains a gate. Offline synthetic Postgres17 backup+restore and local Auth/Storage fixture tests passed; these cannot prove a restorable **real** production dump including Auth users, Storage metadata or object bytes. Owner must verify encrypted real backup hashes, isolated restore, RPO/RTO, correct scope and an approved forward-fix plan; never `DROP TABLE CASCADE` or restore over newer business transactions. Follow [Free-plan backup/runbook](EVIDENCE_PUBLISHER_FREE_PLAN_BACKUP_AND_MIGRATION_RUNBOOK.md). Do not create a paid branch without a separate cost decision.
+**No live SQL authorization.** The owner has now demonstrated via local PowerShell outputs a compatible V2 restore of the real SQL dump (14 Auth users, one Storage object metadata row, one trade evidence row and one image row), 324 FK checks, separate recovery of the three existing `storage.objects` policies, and one saved photo's local hash-preserving file-copy test. This partially closes the former blanket **no tested real backup** assertion; see [owner recovery receipt](EVIDENCE_OWNER_BACKUP_RESTORE_RECEIPT_20261129.md). Important limits: Windows Docker isolation does **not** satisfy the dedicated disconnected-Linux-VM criterion in the current offline runbook; the test did not prove full Storage API rehydration, hosted Auth sign-in, verified off-host encryption, complete object inventory, snapshot RPO/RTO or full service disaster recovery. Before any migration, establish a new protected recovery point and an approved forward-fix plan; never `DROP TABLE CASCADE` or restore over newer business transactions. Follow [Free-plan backup/runbook](EVIDENCE_PUBLISHER_FREE_PLAN_BACKUP_AND_MIGRATION_RUNBOOK.md). Do not create a paid branch without a separate cost decision.
 
 ## P1 D — App, Environment and credential isolation
 
@@ -119,10 +121,10 @@ Supabase currently documents a 150-second hosted Edge Function request idle time
 - [x] Standalone one-file ONE-4B Draft PR #183 staged.
 - [ ] Follow-up Worker input test completes on GitHub synthetic CI at its new SHA.
 - [ ] Actual Supabase ingress incomplete-body test and concurrency/stream deadlines pass.
-- [ ] Independent reviewer and active main Ruleset / required checks proven.
+- [ ] Active main Ruleset and `static-checks` exist, but **independent reviewer requirement still missing** (Ruleset review count = 0, stale/last-push/thread checks disabled).
 - [ ] #183 narrow patch independently approved; #182 full diff split into reviewed release units.
 - [ ] Complete App, Vercel hook, Environment and Secrets scope audit.
-- [ ] Real encrypted production DB/Storage recovery rehearsal and migration receipts approved.
+- [ ] Owner's limited real SQL restore and one-file Storage hash recovery **reported PASS** (see receipt), but off-host encrypted snapshot, all object inventory, strict VM isolation, RPO/RTO, Storage API restoration and migration receipts are still not approved.
 - [ ] Individual real media consent/PII/retention gates approved.
 - [ ] Separate explicit authorization for each real Migration, credential, Deploy, Publisher activation or website publication.
 
