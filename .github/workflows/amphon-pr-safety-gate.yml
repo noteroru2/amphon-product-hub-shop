@@ -1,0 +1,32 @@
+name: AMPHON PR Safety Gate (READ ONLY)
+
+# Always runs for every PR targeting main: NO path filters.
+# A stable required-check candidate for a future main Ruleset.
+# This job can never deploy, write, merge or access protected secrets.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    name: static-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify base commit and reject whitespace errors
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          test "${GITHUB_EVENT_NAME}" = "pull_request"
+          printf '%s' "${BASE_SHA}" | grep -Eq '^[0-9a-f]{40}$'
+          git cat-file -e "${BASE_SHA}^{commit}"
+          git diff --check "${BASE_SHA}" "${GITHUB_SHA}"
+          echo 'PASS: AMPHON read-only PR diff check'
