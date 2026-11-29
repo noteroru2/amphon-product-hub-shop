@@ -243,6 +243,7 @@ async function privateEvidenceBlob(imageId:string,purpose:'PREVIEW'|'EXPORT') {
   if(error||!data.session?.access_token)throw new Error('กรุณาเข้าสู่ระบบใหม่')
   return loadPrivateEvidenceImage({baseUrl:import.meta.env.VITE_SUPABASE_URL||'',
     publishableKey:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY||'',
+    proxyUrl:import.meta.env.VITE_EVIDENCE_PRIVATE_MEDIA_API || '',
     accessToken:data.session.access_token,imageId,purpose})
 }
 export function releaseTradeEvidenceImageUrls(urls:Record<string,string>) {
