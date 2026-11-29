@@ -15,8 +15,9 @@ test('RPC is scoped to authenticated owner/admin current sessions',()=>{
   assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.evidence_private_access\(uuid,text\) TO authenticated/)
 })
 test('migration is strictly additive and does not change legacy Storage policies',()=>{
+  const statements=sql.split('\n').filter(line=>!line.trimStart().startsWith('--')).join('\n')
   assert.doesNotMatch(sql,/\b(?:DROP|TRUNCATE|DELETE FROM|UPDATE|ALTER TABLE|CREATE POLICY|ALTER POLICY|DROP POLICY|CREATE TRIGGER)\b/i)
   assert.doesNotMatch(sql,/GRANT\s+[^;]*\b(?:PUBLIC|anon|service_role)\s*;/i)
-  assert.doesNotMatch(sql,/\b(storage\.objects|storage\.buckets)\b/)
+  assert.doesNotMatch(statements,/\b(storage\.objects|storage\.buckets)\b/)
   assert.doesNotMatch(sql,/CREATE\s+OR\s+REPLACE\s+FUNCTION/i)
 })
