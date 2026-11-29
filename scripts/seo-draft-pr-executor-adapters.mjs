@@ -112,9 +112,14 @@ export function githubAdapter(token) {
       if(!/^[a-f0-9]{40}$/i.test(r?.sha??''))deny('INVALID_NEW_TREE')
       return r.sha
     },
-    async createCommit(repo,tree,base,message) {
+    async createCommit(repo,tree,base,message,date) {
+      if(date!==undefined&&!Number.isFinite(Date.parse(date)))deny('INVALID_COMMIT_DATE')
+      if(date!==undefined)date=new Date(date).toISOString()
       const r=await github(repo,'/git/commits',{
-        method:'POST',body:{message,tree,parents:[base]}
+        method:'POST',body:{message,tree,parents:[base],...(date?{
+          author:{name:'AMPHON Evidence Publisher',email:'evidence-publisher@users.noreply.github.com',date},
+          committer:{name:'AMPHON Evidence Publisher',email:'evidence-publisher@users.noreply.github.com',date}
+        }:{})}
       })
       if(!/^[a-f0-9]{40}$/i.test(r?.sha??''))deny('INVALID_NEW_COMMIT')
       return r.sha
