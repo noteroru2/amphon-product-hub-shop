@@ -1,0 +1,43 @@
+name: Evidence Owner-only Draft Executor QA (READ ONLY)
+on:
+  pull_request:
+    paths:
+      - 'scripts/evidence-*.mjs'
+      - 'tests/evidence-*.test.mjs'
+      - '.github/workflows/evidence-draft-pr-execute.yml'
+      - '.github/workflows/evidence-owner-draft-qa.yml'
+      - 'package.json'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Owner Draft PR, durable and image Sharp tests (synthetic only)
+        run: |
+          npm run verify:evidence-draft-pr
+          npm run verify:evidence-image-sharp
+      - name: No secret, schedule or unprotected dispatch
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            const s=readFileSync(".github/workflows/evidence-draft-pr-execute.yml","utf8");
+            for(const part of ["workflow_dispatch:","github.actor == '\''noteroru2'\''",
+              "inputs.owner_confirm == '\''YES_OWNER_ENABLED'\''",
+              "environment: seo-production-evidence-protected",
+              "test \"$ENABLED\" = \"YES_OWNER_ENABLED\"",
+              "permission-pull-requests: write",
+              "DRAFT PR only"]) if(!s.includes(part))throw Error("MISSING_OWNER_RELEASE_GUARD: "+part);
+            for(const bad of ["schedule:","pull_request_target:","wrangler deploy","gh pr merge"])
+              if(s.includes(bad))throw Error("FORBIDDEN_EXECUTOR_TRIGGER");
+          '
