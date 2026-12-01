@@ -20,11 +20,15 @@ test('when private-image cutover is active, new code uses Blob URLs and clears t
  assert.match(ui,/releaseTradeEvidenceImageUrls/)
 })
 
-import {validateBuildEnv,APPROVED_ENDPOINT} from '../scripts/evidence-hub-build-gate.mjs'
-test('P6 Hub build is legacy-safe by default and Publisher remains disabled',()=>{
+import {validateBuildEnv,APPROVED_ENDPOINT,APPROVED_PUBLISHER_ENDPOINT} from '../scripts/evidence-hub-build-gate.mjs'
+test('Hub defaults remain dark; explicit Publisher activation requires both fixed first-party endpoints',()=>{
  assert.equal(validateBuildEnv({}),'false')
  assert.equal(validateBuildEnv({VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PRIVATE_MEDIA_API:APPROVED_ENDPOINT}),'YES_OWNER_ENABLED')
+ assert.equal(validateBuildEnv({VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PRIVATE_MEDIA_API:APPROVED_ENDPOINT,VITE_EVIDENCE_PUBLISHER_UI_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PUBLISHER_API:APPROVED_PUBLISHER_ENDPOINT}),'YES_OWNER_ENABLED')
  for (const env of [
+ {VITE_EVIDENCE_PUBLISHER_UI_ENABLED:'true'},
+ {VITE_EVIDENCE_PUBLISHER_UI_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PUBLISHER_API:APPROVED_PUBLISHER_ENDPOINT},
+ {VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PRIVATE_MEDIA_API:APPROVED_ENDPOINT,VITE_EVIDENCE_PUBLISHER_UI_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PUBLISHER_API:'https://evil.invalid'},
  {VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'true'},
  {VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED'},
  {VITE_EVIDENCE_PRIVATE_MEDIA_API:APPROVED_ENDPOINT},
@@ -37,8 +41,8 @@ test('P6 Hub build is legacy-safe by default and Publisher remains disabled',()=
 test('production deploy workflow checks build settings before build and remains main-only on push',()=>{
  const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
  assert.ok(w.includes("branches: [main]"))
- assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'"))
- assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_API: ''"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'YES_OWNER_ENABLED'"))
+ assert.ok(w.includes('VITE_EVIDENCE_PUBLISHER_API: '+APPROVED_PUBLISHER_ENDPOINT))
  const gate=w.indexOf('node scripts/evidence-hub-build-gate.mjs')
  const regressions=w.indexOf('node --test tests/evidence-hub-dark-cutover.test.mjs')
  const build=w.indexOf('run: npm run build')
@@ -56,13 +60,13 @@ test('owner probe uses only fixed first-party media ingress, both purposes and n
  assert.ok(ui.includes("isOwner && current?.status === 'APPROVED' && current.permission_confirmed && current.privacy_reviewed && image.approved_for_public && <button"))
  assert.ok(ui.includes("testPrivateEvidenceMedia(image),'Private Media: PREVIEW PASS / EXPORT PASS"))
 })
-test('owner-approved production cutover enables only the exact private media endpoint',()=>{
+test('owner-approved production cutover pins both private-media and metadata queue endpoints',()=>{
  const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
  assert.ok(w.includes("if: github.ref == 'refs/heads/main'"))
  assert.ok(w.includes("VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'YES_OWNER_ENABLED'"))
  assert.ok(w.includes('VITE_EVIDENCE_PRIVATE_MEDIA_API: '+APPROVED_ENDPOINT))
- assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'"))
- assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_API: ''"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'YES_OWNER_ENABLED'"))
+ assert.ok(w.includes('VITE_EVIDENCE_PUBLISHER_API: '+APPROVED_PUBLISHER_ENDPOINT))
  assert.ok(w.includes('node --test tests/evidence-hub-dark-cutover.test.mjs'))
 })
 
@@ -75,4 +79,14 @@ test('App forwards active owner role to evidence center; admin stays non-owner',
  for (const profile of [{active:true,role:'owner'},{active:false,role:'owner'},{active:true,role:'admin'},{active:true,role:'sales'}]) {
   assert.equal(profile.active === true && profile.role === 'owner',profile.active===true&&profile.role==='owner')
  }
+})
+
+test('first Publisher release restricts selection to reviewed amphon page and refuses token redirects',()=>{
+ const panel=readFileSync(new URL('../src/components/EvidencePublisherPanel.tsx',import.meta.url),'utf8')
+ assert.ok(panel.includes("site.id==='amphon'"))
+ assert.ok(panel.includes("page_path:'/บริการ/รับซื้อโน๊ตบุ๊ค'"))
+ assert.ok(panel.includes("redirect:'error'"))
+ assert.ok(panel.includes("cache:'no-store'"))
+ assert.ok(panel.includes("workerUrl!==APPROVED_PUBLISHER_ENDPOINT"))
+ assert.doesNotMatch(panel,/console\.|localStorage|workflow.*dispatches/)
 })

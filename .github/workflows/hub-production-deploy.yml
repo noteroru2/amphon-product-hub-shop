@@ -39,9 +39,9 @@ jobs:
       # Owner live probe PASS; enable only private image reads, not Publisher.
       VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'YES_OWNER_ENABLED'
       VITE_EVIDENCE_PRIVATE_MEDIA_API: https://evidence-media.amphon.co.th/api/private-image
-      # Publisher activation is a separate release; no queue UI in P6.
-      VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'
-      VITE_EVIDENCE_PUBLISHER_API: ''
+      # Owner reviewed exact amphon page. Queue metadata only; protected executor separate.
+      VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'YES_OWNER_ENABLED'
+      VITE_EVIDENCE_PUBLISHER_API: https://evidence-publisher.amphon.co.th
 
     steps:
       - uses: actions/checkout@v4
@@ -57,7 +57,7 @@ jobs:
       - name: Verify save and navigation regressions
         run: node --test tests/save-navigation.test.mjs tests/inventory-work-queue.test.mjs tests/hub-operations-guardrails.test.mjs tests/warranty-date.test.mjs tests/battery-condition.test.mjs tests/sold-stock.test.mjs tests/seo-network.test.mjs tests/seo-gsc.test.mjs tests/seo-growth.test.mjs tests/seo-lab.test.mjs tests/seo-connector.test.mjs tests/seo-oauth-navigation.test.mjs
 
-      - name: Validate private-media release configuration (Publisher remains OFF)
+      - name: Validate fixed private-media and Publisher queue endpoints
         run: |
           node scripts/evidence-hub-build-gate.mjs
           node --test tests/evidence-hub-dark-cutover.test.mjs
