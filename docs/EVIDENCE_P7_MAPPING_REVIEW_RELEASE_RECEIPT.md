@@ -1,0 +1,7 @@
+# P7 authenticated mapping review deployment receipt
+
+PR #209 head f8f617385d9f181ae617b736a4911c7cd1116496 CI 5/5 PASS, merged 1440ef35866c4a0ed0fee95864662befc6b22585. Candidate 6f33942f2c672922a1809f80bf17dfed4c3939f4 installed as migration 20261201164425_evidence_publisher_owner_mapping_review_p7 with baseline/postflight guards; exact production history captured. Not a portable bootstrap.
+
+Production verification: authenticated-only public invoker wrapper and private definer helper; anon/service_role denied. In a rollback transaction using simulated existing live owner/staff claims, staff and missing session denied, wrong SHA denied, exact mapping review and idempotent retry passed. Verified normalized path and correct simulated reviewer inside transaction. Rollback verified: original disabled raw mapping, enabled mappings 0, queue 0, operations 0, both DB flags OFF, private object 1. No actual approval attributed to any owner yet. Live owner must click confirmation in Hub after successful deploy 46694762632. No queue enable implied by this action.
+
+Publisher custom domain evidence-publisher.amphon.co.th attached to amphon-evidence-publisher after DNS absence verified, id 73c59160579b9e47378f6d72a83a1079872aa1fd; Worker version 2ed4a233-b587-41cb-9116-ece52e505f47, both Worker flags OFF, workers.dev and previews disabled. HTTP not yet verified. No target repo writes, public image, auto dispatch or merge/deploy of target website.
