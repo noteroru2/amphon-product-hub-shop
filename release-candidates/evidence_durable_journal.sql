@@ -243,9 +243,9 @@ begin
  end if;
  raise exception 'EVIDENCE_ACTION_INVALID';
 end $$;
-create function public.evidence_operation(p_action text,p jsonb) returns jsonb language sql security definer set search_path='' as $
+create function public.evidence_operation(p_action text,p jsonb) returns jsonb language sql security definer set search_path='' as $$
  select evidence_internal.operation(p_action,p)
-$;
+$$;
 revoke all on function evidence_internal.queue_guard(), evidence_internal.approval_active(evidence_internal.approvals), evidence_internal.approve(text,text,uuid,text,boolean), evidence_internal.operation(text,jsonb) from public,anon,authenticated,service_role;
 -- The service role may enter only via the public SECURITY DEFINER wrapper.
 -- No schema USAGE or direct EXECUTE is granted on the private helper.
