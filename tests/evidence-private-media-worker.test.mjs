@@ -135,3 +135,19 @@ test('Hub diagnostics allowlist drops untrusted upstream content',async()=>{
    fetchImpl:async()=>new Response('PRIVATE_BODY',{status:403,headers:{'x-amphon-media-stage':stage}})}),err=>err instanceof Error && err.message==='PRIVATE_MEDIA_ACCESS_DENIED:'+expected)
  }
 })
+
+test('pre-auth transport failure discloses only a fixed stage and malformed JSON is 422',async()=>{
+ const h=privateMediaWorker(env,{fetchImpl:async()=>{throw Error('PRIVATE_UPSTREAM_EXCEPTION')}})
+ const invoke=(body)=>h(new Request(endpoint,{method:'POST',headers:{origin,authorization:'Bearer synthetic'},body}))
+ const failed=await invoke(validBody)
+ assert.equal(failed.status,403)
+ assert.equal(failed.headers.get('x-amphon-media-stage'),'AUTH_REQUEST')
+ assert.equal(await failed.text(),'ACCESS_DENIED')
+ const malformed=await invoke('{')
+ assert.equal(malformed.status,422)
+ assert.equal(malformed.headers.get('x-amphon-media-stage'),'REQUEST_DECODE')
+ assert.equal(await malformed.text(),'REQUEST_INVALID')
+ const noToken=await h(new Request(endpoint,{method:'POST',headers:{origin},body:validBody}))
+ assert.equal(noToken.status,401)
+ assert.equal(noToken.headers.get('x-amphon-media-stage'),null)
+})
