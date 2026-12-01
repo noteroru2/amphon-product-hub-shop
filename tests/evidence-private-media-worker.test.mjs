@@ -132,6 +132,6 @@ test('Worker reports only fixed diagnostic stages after auth, never upstream det
 test('Hub diagnostics allowlist drops untrusted upstream content',async()=>{
  for(const [stage,expected] of [['RPC_HTTP','HTTP_403_RPC_HTTP'],['SECRET_PRIVATE_VALUE','HTTP_403']]){
   await assert.rejects(loadPrivateEvidenceImage({baseUrl:url,proxyUrl:endpoint,publishableKey:'synthetic',accessToken:'synthetic',imageId:image,purpose:'PREVIEW',
-   fetchImpl:async()=>new Response('PRIVATE_BODY',{status:403,headers:{'x-amphon-media-stage':stage}})}),new RegExp('^PRIVATE_MEDIA_ACCESS_DENIED:'+expected+'$'))
+   fetchImpl:async()=>new Response('PRIVATE_BODY',{status:403,headers:{'x-amphon-media-stage':stage}})}),err=>err instanceof Error && err.message==='PRIVATE_MEDIA_ACCESS_DENIED:'+expected)
  }
 })
