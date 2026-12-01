@@ -50,6 +50,10 @@ export async function durableDraftPr({id,snapshot,cfg,store,github,branch,applyC
   if(!pulls.length) {
    if(op.checkpoints.pr)throw Error('PR_DISAPPEARED')
    await recheck()
+   // A different editor can open an overlapping PR after the first scan.
+   const latestOverlaps=await github.getOverlappingOpenPrs(cfg.repo,cfg.sourcePath)
+   if(!Array.isArray(latestOverlaps)||latestOverlaps.length)throw Error('OVERLAPPING_PULL')
+   await recheck()
    await github.createDraftPr(cfg.repo,{head:branch,base:cfg.base,draft:true,
     title:'[DRAFT][NO DEPLOY] Reviewed evidence case '+id.slice(0,8),
     body:'Evidence request: '+id+'\nText only. No public media. Separate owner approval required for merge/deploy.'})

@@ -103,6 +103,50 @@ export function githubAdapter(token) {
           repo:p.base.repo?{full_name:p.base.repo.full_name}:null}:null,
       }))
     },
+    // All open PRs, including drafts and other bases. Do not trust a single
+    // page or ignore renames. Pagination limits fail closed, never truncate.
+    async getOverlappingOpenPrs(repo,sourcePath) {
+      gitPath(sourcePath)
+      const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/i.test(x)
+      const pullIdentity=p=>p&&Number.isSafeInteger(p.number)&&p.number>0&&p.state==='open'&&
+        sha(p.head?.sha)&&sha(p.base?.sha)&&typeof p.base?.ref==='string'&&
+        p.base?.repo?.full_name===repo
+      const seen=new Set(),overlaps=[]
+      let complete=false
+      for(let page=1;page<=10;page++){
+        const pulls=await github(repo,'/pulls?state=open&sort=created&direction=asc&per_page=100&page='+page)
+        if(!Array.isArray(pulls)||pulls.length>100)deny('INVALID_OPEN_PULL_LIST')
+        for(const p of pulls){
+          if(!pullIdentity(p)||seen.has(p.number))deny('OPEN_PULL_LIST_CHANGED')
+          seen.add(p.number)
+          const detail=await github(repo,'/pulls/'+p.number)
+          const same=x=>pullIdentity(x)&&x.number===p.number&&x.head.sha===p.head.sha&&x.base.sha===p.base.sha&&x.base.ref===p.base.ref
+          if(!same(detail)||!Number.isSafeInteger(detail.changed_files)||detail.changed_files<0||detail.changed_files>3000)
+            deny('OPEN_PULL_REVIEW_INCOMPLETE')
+          let count=0,match=false,filesComplete=false
+          const fileNames=new Set()
+          for(let fp=1;fp<=31;fp++){
+            // GitHub caps the files endpoint at 3000; exact count verified below.
+            const files=await github(repo,'/pulls/'+p.number+'/files?per_page=100&page='+fp)
+            if(!Array.isArray(files)||files.length>100)deny('INVALID_PULL_FILES')
+            for(const file of files){
+              if(typeof file?.filename!=='string'||!file.filename||fileNames.has(file.filename)||
+                (file.status==='renamed'&&typeof file.previous_filename!=='string'))deny('INVALID_PULL_FILES')
+              fileNames.add(file.filename);count++
+              if(file.filename===sourcePath||file.previous_filename===sourcePath)match=true
+            }
+            if(files.length<100||count===detail.changed_files){filesComplete=true;break}
+          }
+          const after=await github(repo,'/pulls/'+p.number)
+          if(!filesComplete||count!==detail.changed_files||!same(after)||after.changed_files!==count)
+            deny('OPEN_PULL_REVIEW_INCOMPLETE')
+          if(match)overlaps.push({number:p.number,url:'https://github.com/'+repo+'/pull/'+p.number})
+        }
+        if(pulls.length<100){complete=true;break}
+      }
+      if(!complete)deny('OPEN_PULL_LIST_LIMIT')
+      return overlaps
+    },
     async createTree(repo,baseTree,files) {
       const r=await github(repo,'/git/trees',{
         method:'POST',body:{

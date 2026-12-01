@@ -163,3 +163,40 @@ test('GitHub recovery adapter fails closed on malformed commit and ambiguous PR 
  await assert.rejects(()=>github.getCommitReview(REPO,SHA),/INVALID_COMMIT_REVIEW/)
  await assert.rejects(()=>github.getPullsForHead(REPO,'seo/test','main'),/AMBIGUOUS_DRAFT_PR_RESULTS/)
 })
+
+test('overlap adapter scans every base, paginates changed files and detects rename-away',async t=>{
+ const path='src/content/services/รับซื้อโน๊ตบุ๊ค.md',calls=[]
+ const pull=(number,changed_files)=>({number,state:'open',draft:true,head:{sha:SHA},base:{sha:TREE,ref:'other-base',repo:{full_name:REPO}},changed_files})
+ const p=pull(17,101),q=pull(18,1)
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  const u=new URL(url);calls.push({url:u.pathname+u.search,method:options.method})
+  assert.equal(u.origin,'https://api.github.com');assert.equal(options.redirect,'error')
+  assert.equal(options.headers.Authorization,'Bearer '+TOKEN)
+  if(u.pathname.endsWith('/pulls'))return RESP([p,q])
+  if(u.pathname.endsWith('/pulls/17'))return RESP(p)
+  if(u.pathname.endsWith('/pulls/18'))return RESP(q)
+  if(u.pathname.endsWith('/pulls/17/files'))return RESP(u.searchParams.get('page')==='1'?Array.from({length:100},(_,i)=>({filename:'other-'+i,status:'modified'})):[{filename:'moved.md',previous_filename:path,status:'renamed'}])
+  if(u.pathname.endsWith('/pulls/18/files'))return RESP([{filename:'unrelated.md',status:'modified'}])
+  throw Error('Unexpected request')
+ })
+ assert.deepEqual(await githubAdapter(TOKEN).getOverlappingOpenPrs(REPO,path),[{number:17,url:'https://github.com/'+REPO+'/pull/17'}])
+ assert.ok(calls.every(x=>x.method==='GET'))
+ assert.ok(calls.some(x=>x.url.includes('/17/files?per_page=100&page=2')))
+ assert.ok(calls.some(x=>x.url.includes('state=open')&&!x.url.includes('base=')))
+})
+test('overlap adapter fails closed on incomplete counts, moving heads and inaccessible pages',async t=>{
+ const path='src/pages/notebook.astro'
+ const p={number:17,state:'open',head:{sha:SHA},base:{sha:TREE,ref:'main',repo:{full_name:REPO}},changed_files:2}
+ for(const mode of ['truncated','moved','denied']){
+  let reads=0
+  const mock=t.mock.method(globalThis,'fetch',async(url)=>{
+   const u=new URL(url)
+   if(u.pathname.endsWith('/pulls'))return RESP([p])
+   if(u.pathname.endsWith('/pulls/17')){reads++;return RESP(mode==='moved'&&reads>1?{...p,head:{sha:'c'.repeat(40)}}:p)}
+   if(u.pathname.endsWith('/files'))return mode==='denied'?RESP({},403):RESP(mode==='truncated'?[{filename:'other.md',status:'modified'}]:[{filename:path,status:'modified'},{filename:'other.md',status:'modified'}])
+   throw Error('Unexpected request')
+  })
+  await assert.rejects(()=>githubAdapter(TOKEN).getOverlappingOpenPrs(REPO,path),/OPEN_PULL_REVIEW_INCOMPLETE|REMOTE_REQUEST_FAILED_403/)
+  mock.mock.restore()
+ }
+})

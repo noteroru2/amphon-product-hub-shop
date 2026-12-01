@@ -1,0 +1,5 @@
+# P8 first live queue — overlap remediation
+
+Queue 7c62c1fd-0bc5-405d-989f-d886dca4efe7 verified active owner, consent, exact approved target and assessment-only. Production branch 58a9627fa2446e56bb3ec6df4377ce300454f42c, source blob 58274dc69257ff539a227496a9340a7cb67ddd82. Existing PRs #82 and #83 have identical source blobs 4b138743eaeb3d6132b17065a94bcba36e3a6826 and exactly the same insertion; #37 and #59 are distinct SEO changes. Preserve all branch heads; do not merge or delete. No exception to overlap guard. Any deferred SEO work must be tracked separately and reconciled before eventual release.
+
+Adds production GitHub adapter missing getOverlappingOpenPrs. All open pull requests across all bases, paginated files, rename-away match, full file count and before/after head/base identity verification; fail closed on API errors, malformed or incomplete lists. Rechecks before durable PR creation. No guarantee against an external editor opening a PR after final scan; no automated merge. Adapter tests included in protected executor regression command. No secrets changed, no workflow dispatch or website writes from this PR.
