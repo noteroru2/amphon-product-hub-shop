@@ -5,8 +5,8 @@ import ts from 'typescript'
 const raw=readFileSync(new URL('../src/lib/evidencePublisherPolicy.ts',import.meta.url),'utf8')
 const code=ts.transpileModule(raw,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
 const policy=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
-const id='dd8cbc49-1caf-477c-b579-955007517b61'
-const imageId='8ebfb3f2-1d13-404f-9cfa-93ef40672f16'
+const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const imageId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const evidence={kind:'purchase',status:'APPROVED',permission_confirmed:true,privacy_reviewed:true,
  approved_at:'2026-11-24T12:59:11Z',transaction_verified:false}
 const image={evidence_id:id,approved_for_public:true,storage_path:id+'/'+imageId+'.jpg'}
@@ -38,12 +38,12 @@ test('worker never includes site merge or deployment actions',()=>{
  const worker=readFileSync(new URL('../workers/evidence-publisher/index.mjs',import.meta.url),'utf8')
  assert.match(worker,/PENDING_SOURCE_PR/)
  assert.doesNotMatch(worker,/\/pulls\b|\/git\/refs|\/merges\b|\/deployments|wrangler deploy|merge_pull_request/)
- assert.match(worker,/actions\/workflows\/evidence-draft-pr-execute\.yml\/dispatches/)
+ assert.doesNotMatch(worker,/actions\/workflows\/evidence-draft-pr-execute\.yml\/dispatches/)
  assert.match(worker,/EVIDENCE_PR_DISPATCH_ENABLED/)
  assert.doesNotMatch(worker,/env\.IMAGES|env\.STAGED_IMAGES|stageBytes\(/)
  assert.match(worker,/QUEUED_PRIVATE_ONLY/)
  assert.match(worker,/media_staged:false/)
- assert.match(worker,/profiles\?id=eq/)
+ assert.match(worker,/\/rest\/v1\/rpc\/evidence_publisher_queue/)
 })
 
 
