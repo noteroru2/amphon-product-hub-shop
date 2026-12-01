@@ -30,10 +30,10 @@ test('real workerd HTTP path: no injectable fake handler, mocked upstream only, 
      unexpected.push({method:request.method,origin:u.origin,path:u.pathname,expected:next?.path})
      return new MFResponse('UNEXPECTED_SYNTHETIC_UPSTREAM',{status:500})
    }
-   return new MFResponse(next.response,{status:next.status,headers:{'content-type':next.mime}})
+   return new MFResponse(next.response,{status:next.status,headers:{'content-type':next.mime,...(next.headers||{})}})
  }
  const mf=new Miniflare({cf:false,workers:[{
-   config:{name:'amphon-synthetic-media',compatibilityDate:'2026-11-01',compatibilityFlags:['fetch_redirect_error'],
+   config:{name:'amphon-synthetic-media',compatibilityDate:'2026-11-01',
      manifest:{mainModule:'index.mjs',modulesRoot:dir,modules:{'index.mjs':{type:'esm',contents:entry},'shared.mjs':{type:'esm',contents:shared}}},
      env:Object.fromEntries(Object.entries(env).map(([key,value])=>[key,{type:'text',value}]))},
    dev:{rootPath:dir,outboundService:{type:'fetcher',handler:outboundService}}
@@ -63,6 +63,10 @@ test('real workerd HTTP path: no injectable fake handler, mocked upstream only, 
    assert.equal(denied.status,403)
    assert.equal(denied.headers.get('x-amphon-media-stage'),'RPC_HTTP')
    assert.equal(await denied.text(),'ACCESS_DENIED')
+   expected.push({method:'GET',path:'/auth/v1/user',status:302,response:'redirect',mime:'text/plain',headers:{location:'https://redirect.invalid/never-follow'}})
+   const redirected=await invoke('PREVIEW')
+   assert.equal(redirected.status,403)
+   assert.equal(await redirected.text(),'ACCESS_DENIED')
    assert.deepEqual(unexpected,[])
    assert.deepEqual(expected,[])
  } finally {

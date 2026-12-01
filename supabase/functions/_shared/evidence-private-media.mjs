@@ -36,8 +36,17 @@ export function createPrivateMediaHandler({url,key,fetchImpl=fetch,allowedOrigin
    if(parent){const abort=()=>controller.abort();parent.addEventListener('abort',abort,{once:true});listeners.push(()=>parent.removeEventListener('abort',abort));if(parent.aborted)abort()}
    return controller.signal}
   const lifetime=deadline(60000)
-  const call=(path,init={})=>fetchImpl(new URL(path,url).href,{...init,headers:{...auth,...init.headers},
-   cache:'no-store',redirect:'error',signal:deadline(upstreamTimeoutMs,lifetime)})
+  // Manual mode is supported on the pinned Workerd runtime. Never follow a
+  // redirect carrying a user bearer; reject every 3xx before using its body.
+  const call=async(path,init={})=>{
+   const response=await fetchImpl(new URL(path,url).href,{...init,headers:{...auth,...init.headers},
+    cache:'no-store',redirect:'manual',signal:deadline(upstreamTimeoutMs,lifetime)})
+   if(response.status>=300&&response.status<400){
+    if(response.body)void response.body.cancel().catch(()=>{})
+    throw Error('UPSTREAM_REDIRECT_DENIED')
+   }
+   return response
+  }
   try {
    const started=now()
    if(!request.body||Number(request.headers.get('content-length')||0)>1024)return reply('REQUEST_INVALID',422)

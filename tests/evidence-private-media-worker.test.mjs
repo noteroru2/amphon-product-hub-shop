@@ -17,7 +17,7 @@ function setup({denied=false,revoked=false}={}) {
  const remote=async(input,init={})=>{
   const u=new URL(input)
   assert.equal(u.origin,url,'never redirect credentials to an arbitrary host')
-  assert.equal(init.redirect,'error')
+  assert.equal(init.redirect,'manual')
   assert.equal(init.cache,'no-store')
   calls.push(u.pathname)
   if(u.pathname==='/auth/v1/user')return Response.json({id:image})
@@ -150,4 +150,17 @@ test('pre-auth transport failure discloses only a fixed stage and malformed JSON
  const noToken=await h(new Request(endpoint,{method:'POST',headers:{origin},body:validBody}))
  assert.equal(noToken.status,401)
  assert.equal(noToken.headers.get('x-amphon-media-stage'),null)
+})
+
+test('manual upstream redirect is rejected before credentials can follow Location',async()=>{
+ const calls=[]
+ const h=privateMediaWorker(env,{fetchImpl:async(input,init)=>{
+  calls.push(String(input))
+  assert.equal(init.redirect,'manual')
+  return new Response(null,{status:302,headers:{location:'https://redirect.invalid/steal'}})
+ }})
+ const r=await h(new Request(endpoint,{method:'POST',headers:{origin,authorization:'Bearer synthetic'},body:validBody}))
+ assert.equal(r.status,403)
+ assert.equal(await r.text(),'ACCESS_DENIED')
+ assert.deepEqual(calls,[url+'/auth/v1/user'])
 })

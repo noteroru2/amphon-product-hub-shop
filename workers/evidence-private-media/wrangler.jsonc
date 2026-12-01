@@ -7,8 +7,5 @@
   "vars": {
     "EVIDENCE_MEDIA_ORIGIN": "https://hub.amphon.co.th",
     "EVIDENCE_PRIVATE_MEDIA_ENABLED": "false"
-  },
-  "compatibility_flags": [
-    "fetch_redirect_error"
-  ]
+  }
 }
