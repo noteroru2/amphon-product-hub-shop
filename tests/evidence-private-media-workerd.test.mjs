@@ -33,7 +33,7 @@ test('real workerd HTTP path: no injectable fake handler, mocked upstream only, 
    return new MFResponse(next.response,{status:next.status,headers:{'content-type':next.mime}})
  }
  const mf=new Miniflare({cf:false,workers:[{
-   config:{name:'amphon-synthetic-media',compatibilityDate:'2026-11-01',
+   config:{name:'amphon-synthetic-media',compatibilityDate:'2026-11-01',compatibilityFlags:['fetch_redirect_error'],
      manifest:{mainModule:'index.mjs',modulesRoot:dir,modules:{'index.mjs':{type:'esm',contents:entry},'shared.mjs':{type:'esm',contents:shared}}},
      env:Object.fromEntries(Object.entries(env).map(([key,value])=>[key,{type:'text',value}]))},
    dev:{rootPath:dir,outboundService:{type:'fetcher',handler:outboundService}}
@@ -49,7 +49,7 @@ test('real workerd HTTP path: no injectable fake handler, mocked upstream only, 
      authorize(purpose)
      const r=await invoke(purpose)
      const result=Buffer.from(await r.arrayBuffer())
-     assert.equal(r.status,200,purpose+' stage='+r.headers.get('x-amphon-media-stage')+' body='+result.toString('utf8'))
+     assert.equal(r.status,200,purpose+' stage='+r.headers.get('x-amphon-media-stage')+' body='+result.toString('utf8')+' remaining='+JSON.stringify(expected.map(x=>x.path))+' unexpected='+JSON.stringify(unexpected))
      assert.equal(r.headers.get('content-type'),'image/jpeg')
      assert.match(r.headers.get('cache-control'),/private, no-store/)
      assert.deepEqual(result,jpeg)
