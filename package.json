@@ -56,7 +56,7 @@
     "verify:seo-production-evidence": "node --test tests/seo-production-evidence.test.mjs",
     "seo:draft-pr": "node scripts/seo-draft-pr-executor.mjs",
     "verify:central-channels": "tsc -b",
-    "verify:evidence-draft-pr": "node --test tests/evidence-draft-pr.test.mjs tests/evidence-durable-recovery.test.mjs tests/evidence-supabase-server-auth.test.mjs",
+    "verify:evidence-draft-pr": "node --test tests/evidence-draft-pr.test.mjs tests/evidence-durable-recovery.test.mjs tests/evidence-supabase-server-auth.test.mjs tests/seo-draft-pr-adapters.test.mjs",
     "verify:evidence-image-sharp": "node --test tests/evidence-image-sharp.test.mjs"
   },
   "dependencies": {
