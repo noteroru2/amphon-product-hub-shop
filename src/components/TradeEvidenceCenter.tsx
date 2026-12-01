@@ -7,7 +7,7 @@ import {
   listSourceSites, saveTradeEvidence, setTradeEvidenceImageReview, listTradeEvidenceEconomics, verifyTradeTransaction,
   type EvidenceKind, type TradeEvidence, type TradeEvidenceImage, type TradeEvidenceInput,
   type TradeEvidenceEconomics,
-  releaseTradeEvidenceImageUrls,
+  releaseTradeEvidenceImageUrls, testPrivateEvidenceMedia,
 } from '../lib/tradeEvidence'
 import {supabase} from '../lib/supabase'
 
@@ -388,6 +388,7 @@ export function TradeEvidenceCenter({ onBack, isOwner = false }: { onBack: () =>
               review(image,e.target.checked,image.alt_text)
             }}/> ผ่านการตรวจเพื่อใช้สื่อได้</label>
             {isOwner && current?.status === 'APPROVED' && image.approved_for_public && <button onClick={() => void perform(() => downloadReviewedEvidenceImage(image),'ดาวน์โหลดภาพแล้ว')}><ImagePlus size={14}/> ดาวน์โหลดภาพตรวจแล้ว</button>}
+            {isOwner && current?.status === 'APPROVED' && current.permission_confirmed && current.privacy_reviewed && image.approved_for_public && <button type="button" disabled={busy || dirty} onClick={() => void perform(() => testPrivateEvidenceMedia(image),'Private Media: PREVIEW PASS / EXPORT PASS — ไม่ได้เผยแพร่ภาพ')}><ShieldCheck size={14}/> ทดสอบ Private Media (Owner)</button>}
             {!locked && <button disabled={busy} onClick={() => remove(image)}><Trash2 size={14}/> ลบรูป</button>}
           </div>)}
         </div>

@@ -6,8 +6,13 @@ on:
       - 'workers/evidence-private-media/**'
       - 'supabase/functions/_shared/evidence-private-media.mjs'
       - 'src/lib/evidencePrivateMediaClient.mjs'
+      - 'src/lib/tradeEvidence.ts'
+      - 'src/components/TradeEvidenceCenter.tsx'
       - 'tests/evidence-private-media-worker.test.mjs'
       - 'tests/evidence-private-access.test.mjs'
+      - 'tests/evidence-hub-dark-cutover.test.mjs'
+      - 'scripts/evidence-hub-build-gate.mjs'
+      - '.github/workflows/hub-production-deploy.yml'
       - '.github/workflows/evidence-private-media-dark-qa.yml'
   push:
     branches: [main]
@@ -15,8 +20,13 @@ on:
       - 'workers/evidence-private-media/**'
       - 'supabase/functions/_shared/evidence-private-media.mjs'
       - 'src/lib/evidencePrivateMediaClient.mjs'
+      - 'src/lib/tradeEvidence.ts'
+      - 'src/components/TradeEvidenceCenter.tsx'
       - 'tests/evidence-private-media-worker.test.mjs'
       - 'tests/evidence-private-access.test.mjs'
+      - 'tests/evidence-hub-dark-cutover.test.mjs'
+      - 'scripts/evidence-hub-build-gate.mjs'
+      - '.github/workflows/hub-production-deploy.yml'
       - '.github/workflows/evidence-private-media-dark-qa.yml'
 
 permissions:
@@ -36,7 +46,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Private media and revocation regressions (synthetic only)
-        run: node --test tests/evidence-private-media-worker.test.mjs tests/evidence-private-access.test.mjs
+        run: node --test tests/evidence-private-media-worker.test.mjs tests/evidence-private-access.test.mjs tests/evidence-hub-dark-cutover.test.mjs
       - name: Require dark unbound Wrangler configuration
         run: |
           node --input-type=module -e '

@@ -19,3 +19,43 @@ test('when private-image cutover is active, new code uses Blob URLs and clears t
  assert.match(ui,/visibilitychange/)
  assert.match(ui,/releaseTradeEvidenceImageUrls/)
 })
+
+import {validateBuildEnv,APPROVED_ENDPOINT} from '../scripts/evidence-hub-build-gate.mjs'
+test('P6 Hub build is legacy-safe by default and Publisher remains disabled',()=>{
+ assert.equal(validateBuildEnv({}),'false')
+ assert.equal(validateBuildEnv({VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PRIVATE_MEDIA_API:APPROVED_ENDPOINT}),'YES_OWNER_ENABLED')
+ for (const env of [
+ {VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'true'},
+ {VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED'},
+ {VITE_EVIDENCE_PRIVATE_MEDIA_API:APPROVED_ENDPOINT},
+ {VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PRIVATE_MEDIA_API:'https://evil.invalid/api/private-image'},
+ {VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PRIVATE_MEDIA_API:APPROVED_ENDPOINT+'?x=1'},
+ {VITE_EVIDENCE_PUBLISHER_UI_ENABLED:'YES_OWNER_ENABLED'},
+ {VITE_EVIDENCE_PUBLISHER_API:'https://example.invalid'}
+ ]) assert.throws(()=>validateBuildEnv(env))
+})
+test('production deploy workflow checks build settings before build and remains main-only on push',()=>{
+ const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
+ assert.ok(w.includes("branches: [main]"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_API: ''"))
+ assert.ok(w.indexOf('run: node scripts/evidence-hub-build-gate.mjs')>0)
+ assert.ok(w.indexOf('run: node scripts/evidence-hub-build-gate.mjs')<w.indexOf('run: npm run build'))
+})
+
+test('owner probe uses only fixed first-party media ingress, both purposes and no fallback',()=>{
+ const probe=source.slice(source.indexOf('export async function testPrivateEvidenceMedia'),source.indexOf('export function releaseTradeEvidenceImageUrls'))
+ assert.ok(probe.includes("proxyUrl:'https://evidence-media.amphon.co.th/api/private-image'"))
+ assert.ok(probe.includes("['PREVIEW','EXPORT'] as const"))
+ assert.ok(probe.includes('await client().auth.getSession()'))
+ assert.ok(probe.includes('await loadPrivateEvidenceImage'))
+ assert.ok(probe.includes('if(!blob.size)'))
+ assert.doesNotMatch(probe,/legacy|createSignedUrl|createObjectURL|console\.|anchor\.click|localStorage/)
+ assert.ok(ui.includes("isOwner && current?.status === 'APPROVED' && current.permission_confirmed && current.privacy_reviewed && image.approved_for_public && <button"))
+ assert.ok(ui.includes("testPrivateEvidenceMedia(image),'Private Media: PREVIEW PASS / EXPORT PASS"))
+})
+test('probe-only production build hard-disables both feature flags',()=>{
+ const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
+ assert.ok(w.includes("VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'false'"))
+ assert.ok(w.includes("VITE_EVIDENCE_PRIVATE_MEDIA_API: ''"))
+})

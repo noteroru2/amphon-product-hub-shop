@@ -277,6 +277,26 @@ async function privateEvidenceBlob(imageId:string,purpose:'PREVIEW'|'EXPORT') {
     proxyUrl:import.meta.env.VITE_EVIDENCE_PRIVATE_MEDIA_API || '',
     accessToken:data.session.access_token,imageId,purpose})
 }
+/** Owner-initiated P6 live probe. Uses the audited adapter and a fixed first-party
+ * endpoint; never downloads a file, creates a URL, or falls back to legacy. */
+export async function testPrivateEvidenceMedia(image: TradeEvidenceImage): Promise<void> {
+  if (!image.approved_for_public) throw new Error('ภาพนี้ยังไม่ผ่านการตรวจ')
+  const {data,error}=await client().auth.getSession()
+  if(error||!data.session?.access_token)throw new Error('กรุณาเข้าสู่ระบบใหม่')
+  for (const purpose of ['PREVIEW','EXPORT'] as const) {
+    try {
+      const blob=await loadPrivateEvidenceImage({
+        baseUrl:import.meta.env.VITE_SUPABASE_URL||'',
+        publishableKey:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY||'',
+        proxyUrl:'https://evidence-media.amphon.co.th/api/private-image',
+        accessToken:data.session.access_token,imageId:image.id,purpose
+      })
+      if(!blob.size)throw Error('EMPTY_MEDIA')
+    } catch {
+      throw new Error('Private Media '+purpose+' FAIL — กรุณาเข้าสู่ระบบใหม่หรือตรวจสิทธิ์ภาพ')
+    }
+  }
+}
 export function releaseTradeEvidenceImageUrls(urls:Record<string,string>) {
   Object.values(urls).forEach(url=>{if(url.startsWith('blob:'))URL.revokeObjectURL(url)})
 }
