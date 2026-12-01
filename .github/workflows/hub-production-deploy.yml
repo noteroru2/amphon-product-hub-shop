@@ -35,9 +35,9 @@ jobs:
       VITE_FACEBOOK_MARKETPLACE_URL: https://www.facebook.com/marketplace/
       VITE_SHOPEE_SELLER_URL: https://seller.shopee.co.th/
       VITE_ONE2C_ENRICHMENT_ENABLED: 'false'
-      # Owner-approved repository variables; absent values retain the legacy client.
-      VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: ${{ vars.EVIDENCE_PRIVATE_MEDIA_ENABLED || 'false' }}
-      VITE_EVIDENCE_PRIVATE_MEDIA_API: ${{ vars.EVIDENCE_PRIVATE_MEDIA_API || '' }}
+      # P6 probe only: keep legacy rendering; no repository variable can switch it prematurely.
+      VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'false'
+      VITE_EVIDENCE_PRIVATE_MEDIA_API: ''
       # Publisher activation is a separate release; no queue UI in P6.
       VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'
       VITE_EVIDENCE_PUBLISHER_API: ''
