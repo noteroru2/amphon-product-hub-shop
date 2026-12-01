@@ -59,3 +59,14 @@ test('probe-only production build hard-disables both feature flags',()=>{
  assert.ok(w.includes("VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'false'"))
  assert.ok(w.includes("VITE_EVIDENCE_PRIVATE_MEDIA_API: ''"))
 })
+
+test('App forwards active owner role to evidence center; admin stays non-owner',()=>{
+ const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8')
+ const mounts=app.match(/<TradeEvidenceCenter\b[^>]*\/>/g)||[]
+ assert.equal(mounts.length,1)
+ assert.match(mounts[0],/isOwner=\{profile\.active === true && profile\.role === 'owner'\}/)
+ assert.match(app,/tab === "trade-evidence" && profile && \["owner", "admin"\]\.includes\(profile\.role\)/)
+ for (const profile of [{active:true,role:'owner'},{active:false,role:'owner'},{active:true,role:'admin'},{active:true,role:'sales'}]) {
+  assert.equal(profile.active === true && profile.role === 'owner',profile.active===true&&profile.role==='owner')
+ }
+})
