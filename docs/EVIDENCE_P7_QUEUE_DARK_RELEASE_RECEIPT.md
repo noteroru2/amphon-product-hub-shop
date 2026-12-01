@@ -1,0 +1,11 @@
+# P7 dark Queue RPC production release receipt
+
+Owner supplied successful restored-schema PowerShell rehearsal: exact candidate hash and baseline, DDL/ACL dark gate, atomic/idempotent queue, journal cancellation guard, role/consent/session, rollback, local clone stopped and original preserved. Single transaction; no parallel HTTP/concurrency test claimed. Owner report recorded in issue #191 comment 7317812732.
+
+PR #207 merged 86879ad77935b4efd8dfbe4a90f93fe74cee8d6b; candidate blob d0b0aef0efa21ed384c4e0a616feb7a75912beb9; CI 3/3 PASS. Applied by Supabase migration API 20261201163422_evidence_publisher_queue_dark_p7, exact candidate with production pre/postflight guards. The migration file is copied from actual production migration history, not a portable bootstrap.
+
+Postflight: public SECURITY INVOKER wrapper and private SECURITY DEFINER helper with empty search_path, authenticated EXECUTE only; anon/service_role denied. No client direct queue INSERT or publisher flag UPDATE. Queue and cleanup flags false, enabled mappings 0, queue/media/operations 0. Storage policies 6, original private object 1, Storage migration history 82 preserved. Production SQL verification with simulated claims tied to existing live owner/staff sessions: owner STAGE/CANCEL denied PUBLISHER_DISABLED; nonexistent session and staff denied PUBLISHER_FORBIDDEN. No queue/media/operation writes. This is not a live authenticated HTTP test.
+
+Next: prepare isolated dark Worker release from reviewed source without service/GitHub tokens, keep automatic dispatch OFF. Normalize reviewed target path, require actual owner mapping attribution and approval (do not pick an arbitrary owner). First trade evidence is assessment only; no direct Job22 UUID linkage. Before activation, verify actual protected executor credentials, target SHA and approval; run concurrency/HTTP checks as appropriate. No target repository writes, public images, merge or website deployment authorized by this receipt. Publisher remains disabled.
+
+Rollback: if required, separately reviewed migration removes only the new RPC wrapper/helper and publisher_queue_enabled column after verifying no dependent callers or queue entries. Do not reopen legacy Storage policies.
