@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {Miniflare,createFetchMock} from 'miniflare'
+import {Miniflare,Response as MFResponse} from 'miniflare'
 
 const origin='https://hub.synthetic.invalid'
 const upstream='https://synthetic.supabase.co'
@@ -18,21 +18,29 @@ test('real workerd HTTP path: no injectable fake handler, mocked upstream only, 
  const dir=mkdtempSync(join(tmpdir(),'amphon-media-workerd-'))
  writeFileSync(join(dir,'index.mjs'),entry)
  writeFileSync(join(dir,'shared.mjs'),shared)
- const mock=createFetchMock()
- mock.disableNetConnect()
- const pool=mock.get(upstream)
+ const expected=[],unexpected=[]
  const env={EVIDENCE_MEDIA_ORIGIN:origin,EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED',SUPABASE_URL:upstream,SUPABASE_PUBLISHABLE_KEY:'synthetic-publishable-key'}
- const mf=new Miniflare({modules:true,scriptPath:join(dir,'index.mjs'),modulesRoot:dir,compatibilityDate:'2026-11-01',cf:false,bindings:env,fetchMock:mock})
- const authHeaders={authorization:'Bearer synthetic-owner',apikey:'synthetic-publishable-key'}
- const authorize=(purpose)=>{
-   pool.intercept({method:'GET',path:'/auth/v1/user',headers:authHeaders}).reply(200,'{"id":"synthetic-owner"}',{headers:{'content-type':'application/json'}})
-   pool.intercept({method:'POST',path:'/rest/v1/rpc/evidence_private_access',headers:authHeaders,body:JSON.stringify({p_image:image,p_purpose:purpose})}).reply(200,JSON.stringify({storage_path:path,version:['approved']}),{headers:{'content-type':'application/json'}})
+ // Miniflare v5 removes fetchMock. All outbound requests terminate here;
+ // there is deliberately no call to native fetch, even on a mismatch.
+ const outboundService=async request=>{
+   const next=expected.shift()
+   const u=new URL(request.url)
+   const body=request.method==='POST'?await request.text():undefined
+   if(!next||u.origin!==upstream||u.pathname!==next.path||request.method!==next.method||request.headers.get('authorization')!=='Bearer synthetic-owner'||request.headers.get('apikey')!=='synthetic-publishable-key'||body!==next.body){
+     unexpected.push({method:request.method,origin:u.origin,path:u.pathname,expected:next?.path})
+     return new MFResponse('UNEXPECTED_SYNTHETIC_UPSTREAM',{status:500})
+   }
+   return new MFResponse(next.response,{status:next.status,headers:{'content-type':next.mime}})
  }
+ const mf=new Miniflare({modules:true,scriptPath:join(dir,'index.mjs'),modulesRoot:dir,compatibilityDate:'2026-11-01',cf:false,bindings:env,outboundService})
+ const auth=()=>expected.push({method:'GET',path:'/auth/v1/user',status:200,response:'{"id":"synthetic-owner"}',mime:'application/json'})
+ const rpc=(purpose,status=200)=>expected.push({method:'POST',path:'/rest/v1/rpc/evidence_private_access',body:JSON.stringify({p_image:image,p_purpose:purpose}),status,response:status===200?JSON.stringify({storage_path:path,version:['approved']}):'denied',mime:status===200?'application/json':'text/plain'})
+ const authorize=purpose=>{auth();rpc(purpose)}
  const invoke=(purpose,token='Bearer synthetic-owner',requestOrigin=origin)=>mf.dispatchFetch(endpoint,{method:'POST',headers:{origin:requestOrigin,authorization:token,'content-type':'application/json'},body:JSON.stringify({image_id:image,purpose})})
  try {
    for(const purpose of ['PREVIEW','EXPORT']){
      authorize(purpose)
-     pool.intercept({method:'GET',path:'/storage/v1/object/authenticated/trade-evidence-private/'+path,headers:authHeaders}).reply(200,jpeg,{headers:{'content-type':'image/jpeg'}})
+     expected.push({method:'GET',path:'/storage/v1/object/authenticated/trade-evidence-private/'+path,status:200,response:jpeg,mime:'image/jpeg'})
      authorize(purpose)
      const r=await invoke(purpose)
      const result=Buffer.from(await r.arrayBuffer())
@@ -45,17 +53,15 @@ test('real workerd HTTP path: no injectable fake handler, mocked upstream only, 
    assert.equal(missing.status,401)
    const wrongOrigin=await invoke('PREVIEW','Bearer synthetic-owner','https://wrong.invalid')
    assert.equal(wrongOrigin.status,403)
-   const revokedBody=JSON.stringify({p_image:image,p_purpose:'PREVIEW'})
-   pool.intercept({method:'GET',path:'/auth/v1/user',headers:authHeaders}).reply(200,'{"id":"synthetic-owner"}',{headers:{'content-type':'application/json'}})
-   pool.intercept({method:'POST',path:'/rest/v1/rpc/evidence_private_access',headers:authHeaders,body:revokedBody}).reply(403,'denied',{headers:{'content-type':'text/plain'}})
+   auth();rpc('PREVIEW',403)
    const denied=await invoke('PREVIEW')
    assert.equal(denied.status,403)
    assert.equal(denied.headers.get('x-amphon-media-stage'),'RPC_HTTP')
    assert.equal(await denied.text(),'ACCESS_DENIED')
-   mock.assertNoPendingInterceptors()
+   assert.deepEqual(unexpected,[])
+   assert.deepEqual(expected,[])
  } finally {
    await mf.dispose()
-   await mock.close()
    rmSync(dir,{recursive:true,force:true})
  }
 })
