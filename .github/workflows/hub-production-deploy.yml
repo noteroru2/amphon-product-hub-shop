@@ -11,6 +11,7 @@ on:
       - 'package-lock.json'
       - 'vite.config.ts'
       - 'wrangler.jsonc'
+      - 'scripts/evidence-hub-build-gate.mjs'
       - '.github/workflows/hub-production-deploy.yml'
   workflow_dispatch:
 
@@ -34,6 +35,12 @@ jobs:
       VITE_FACEBOOK_MARKETPLACE_URL: https://www.facebook.com/marketplace/
       VITE_SHOPEE_SELLER_URL: https://seller.shopee.co.th/
       VITE_ONE2C_ENRICHMENT_ENABLED: 'false'
+      # Owner-approved repository variables; absent values retain the legacy client.
+      VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: ${{ vars.EVIDENCE_PRIVATE_MEDIA_ENABLED || 'false' }}
+      VITE_EVIDENCE_PRIVATE_MEDIA_API: ${{ vars.EVIDENCE_PRIVATE_MEDIA_API || '' }}
+      # Publisher activation is a separate release; no queue UI in P6.
+      VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'
+      VITE_EVIDENCE_PUBLISHER_API: ''
 
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +55,9 @@ jobs:
 
       - name: Verify save and navigation regressions
         run: node --test tests/save-navigation.test.mjs tests/inventory-work-queue.test.mjs tests/hub-operations-guardrails.test.mjs tests/warranty-date.test.mjs tests/battery-condition.test.mjs tests/sold-stock.test.mjs tests/seo-network.test.mjs tests/seo-gsc.test.mjs tests/seo-growth.test.mjs tests/seo-lab.test.mjs tests/seo-connector.test.mjs tests/seo-oauth-navigation.test.mjs
+
+      - name: Validate private-media release configuration (Publisher remains OFF)
+        run: node scripts/evidence-hub-build-gate.mjs
 
       - name: Verify and build Hub
         run: npm run build
