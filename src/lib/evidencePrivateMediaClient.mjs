@@ -9,7 +9,12 @@ export async function loadPrivateEvidenceImage({baseUrl,publishableKey,accessTok
  const response=await fetchImpl(endpoint,{method:'POST',headers:{apikey:publishableKey,
   authorization:'Bearer '+accessToken,'content-type':'application/json'},body:JSON.stringify({image_id:imageId,purpose}),
   cache:'no-store',redirect:'error',signal:AbortSignal.timeout(60000)})
- if(!response.ok||!/^image\/(jpeg|png|webp)(?:;|$)/i.test(response.headers.get('content-type')||''))throw Error('PRIVATE_MEDIA_ACCESS_DENIED')
+ if(!response.ok){
+  const stage=response.headers.get('x-amphon-media-stage')||''
+  const allowed=['AUTH_BODY','AUTH_REQUEST','RPC_REQUEST','RPC_HTTP','RPC_RESPONSE','RPC_PATH','STORAGE_REQUEST','STORAGE_RESPONSE','STORAGE_BODY','RECHECK']
+  throw Error('PRIVATE_MEDIA_ACCESS_DENIED:HTTP_'+response.status+(allowed.includes(stage)?'_'+stage:''))
+ }
+ if(!/^image\/(jpeg|png|webp)(?:;|$)/i.test(response.headers.get('content-type')||''))throw Error('PRIVATE_MEDIA_ACCESS_DENIED:INVALID_IMAGE_TYPE')
  const blob=await response.blob()
  if(blob.size>8*1024*1024)throw Error('PRIVATE_MEDIA_SIZE_INVALID')
  return blob

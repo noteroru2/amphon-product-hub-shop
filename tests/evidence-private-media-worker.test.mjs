@@ -114,3 +114,24 @@ test('Cloudflare private media default denies without owner activation',async()=
     assert.equal(await response.text(),'PRIVATE_MEDIA_DISABLED')
   }
 })
+
+test('Worker reports only fixed diagnostic stages after auth, never upstream details',async()=>{
+ const h=privateMediaWorker(env,{fetchImpl:async input=>{
+  if(new URL(input).pathname==='/auth/v1/user')return Response.json({id:image})
+  throw Error('DO_NOT_EXPOSE_UPSTREAM_SECRET')
+ }})
+ const r=await h(new Request(endpoint,{method:'POST',headers:{origin,authorization:'Bearer synthetic'},body:validBody}))
+ assert.equal(r.status,403)
+ assert.equal(r.headers.get('x-amphon-media-stage'),'RPC_REQUEST')
+ assert.equal(r.headers.get('access-control-expose-headers'),'x-amphon-media-stage')
+ assert.equal(await r.text(),'ACCESS_DENIED')
+ const noAuth=await h(new Request(endpoint,{method:'POST',headers:{origin},body:validBody}))
+ assert.equal(noAuth.status,401)
+ assert.equal(noAuth.headers.get('x-amphon-media-stage'),null)
+})
+test('Hub diagnostics allowlist drops untrusted upstream content',async()=>{
+ for(const [stage,expected] of [['RPC_HTTP','HTTP_403_RPC_HTTP'],['SECRET_PRIVATE_VALUE','HTTP_403']]){
+  await assert.rejects(loadPrivateEvidenceImage({baseUrl:url,proxyUrl:endpoint,publishableKey:'synthetic',accessToken:'synthetic',imageId:image,purpose:'PREVIEW',
+   fetchImpl:async()=>new Response('PRIVATE_BODY',{status:403,headers:{'x-amphon-media-stage':stage}})}),err=>err instanceof Error && err.message==='PRIVATE_MEDIA_ACCESS_DENIED:'+expected)
+ }
+})
