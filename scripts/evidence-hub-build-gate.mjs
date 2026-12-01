@@ -1,12 +1,17 @@
 import {pathToFileURL} from 'node:url'
 export const APPROVED_ENDPOINT = 'https://evidence-media.amphon.co.th/api/private-image'
+export const APPROVED_PUBLISHER_ENDPOINT = 'https://evidence-publisher.amphon.co.th'
 export function validateBuildEnv(env) {
  const flag=env.VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED ?? 'false'
  const endpoint=env.VITE_EVIDENCE_PRIVATE_MEDIA_API ?? ''
  if (flag !== 'false' && flag !== 'YES_OWNER_ENABLED') throw Error('INVALID_PRIVATE_MEDIA_FLAG')
  if (flag === 'false' && endpoint !== '') throw Error('PRIVATE_MEDIA_OFF_REQUIRES_EMPTY_ENDPOINT')
  if (flag === 'YES_OWNER_ENABLED' && endpoint !== APPROVED_ENDPOINT) throw Error('PRIVATE_MEDIA_ENDPOINT_NOT_APPROVED')
- if ((env.VITE_EVIDENCE_PUBLISHER_UI_ENABLED ?? 'false') !== 'false' || (env.VITE_EVIDENCE_PUBLISHER_API ?? '') !== '') throw Error('PUBLISHER_MUST_REMAIN_OFF_P6')
+ const publisher=env.VITE_EVIDENCE_PUBLISHER_UI_ENABLED ?? 'false'
+ const publisherEndpoint=env.VITE_EVIDENCE_PUBLISHER_API ?? ''
+ if (publisher !== 'false' && publisher !== 'YES_OWNER_ENABLED') throw Error('INVALID_PUBLISHER_FLAG')
+ if (publisher === 'false' && publisherEndpoint !== '') throw Error('PUBLISHER_OFF_REQUIRES_EMPTY_ENDPOINT')
+ if (publisher === 'YES_OWNER_ENABLED' && (flag !== 'YES_OWNER_ENABLED' || publisherEndpoint !== APPROVED_PUBLISHER_ENDPOINT)) throw Error('PUBLISHER_ENDPOINT_NOT_APPROVED')
  return flag
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

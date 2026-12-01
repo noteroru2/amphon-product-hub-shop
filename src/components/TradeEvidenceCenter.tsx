@@ -428,7 +428,7 @@ export function TradeEvidenceCenter({ onBack, isOwner = false }: { onBack: () =>
           {current && locked && <button disabled={busy} onClick={() => status('DRAFT')}>กลับเป็นร่างเพื่อแก้ไข</button>}
           {current?.status === 'DRAFT' && <button disabled={busy || dirty} onClick={() => status('ARCHIVED')}>เก็บเข้าคลัง</button>}
         </div>
-        {isOwner && current?.status === 'APPROVED' && <div className="evidence-share">
+        {isOwner && import.meta.env.VITE_EVIDENCE_PUBLISHER_UI_ENABLED!=='YES_OWNER_ENABLED' && current?.status === 'APPROVED' && <div className="evidence-share">
           <h3>อนุมัติปลายทาง Publisher (Owner)</h3>
           <p>amphon.co.th — /บริการ/รับซื้อโน๊ตบุ๊ค — source commit 58a9627fa244</p>
           <p>อนุมัติเฉพาะปลายทางนี้ ไม่สร้างคิว ไม่เปิด Publisher และไม่เผยแพร่ภาพหรือเว็บไซต์</p>
@@ -441,7 +441,7 @@ export function TradeEvidenceCenter({ onBack, isOwner = false }: { onBack: () =>
             },'Mapping Review PASS — อนุมัติปลายทางแล้ว ยังไม่เปิด Publisher')
           }}><ShieldCheck size={14}/> อนุมัติปลายทาง amphon.co.th</button>
         </div>}
-        {isOwner && import.meta.env.VITE_EVIDENCE_PUBLISHER_UI_ENABLED==='YES_OWNER_ENABLED' && import.meta.env.VITE_EVIDENCE_PUBLISHER_API && current?.status === 'APPROVED' && <EvidencePublisherPanel key={current.id} evidence={current} sites={sourceSites} />}
+        {isOwner && import.meta.env.VITE_EVIDENCE_PUBLISHER_UI_ENABLED==='YES_OWNER_ENABLED' && import.meta.env.VITE_EVIDENCE_PUBLISHER_API && !dirty && !busy && current?.status === 'APPROVED' && <EvidencePublisherPanel key={current.id} evidence={current} sites={sourceSites} />}
         {current?.status === 'APPROVED' && <div className="evidence-share">
           <strong>ข้อมูลที่อนุมัติแล้ว พร้อมส่งต่อทีมงาน</strong>
           <p>คัดลอกข้อความและข้อมูลที่ตรวจแล้วได้ รูปยังเป็นส่วนตัว และยังไม่โพสต์หรือเผยแพร่โดยอัตโนมัติ</p>
