@@ -32,7 +32,12 @@ test('real workerd HTTP path: no injectable fake handler, mocked upstream only, 
    }
    return new MFResponse(next.response,{status:next.status,headers:{'content-type':next.mime}})
  }
- const mf=new Miniflare({modules:true,scriptPath:join(dir,'index.mjs'),modulesRoot:dir,compatibilityDate:'2026-11-01',cf:false,bindings:env,outboundService})
+ const mf=new Miniflare({cf:false,workers:[{
+   config:{name:'amphon-synthetic-media',compatibilityDate:'2026-11-01',
+     manifest:{mainModule:'index.mjs',modulesRoot:dir,modules:{'index.mjs':{type:'esm',contents:entry},'shared.mjs':{type:'esm',contents:shared}}},
+     env:Object.fromEntries(Object.entries(env).map(([key,value])=>[key,{type:'text',value}]))},
+   dev:{rootPath:dir,outboundService:{type:'fetcher',handler:outboundService}}
+ }]})
  const auth=()=>expected.push({method:'GET',path:'/auth/v1/user',status:200,response:'{"id":"synthetic-owner"}',mime:'application/json'})
  const rpc=(purpose,status=200)=>expected.push({method:'POST',path:'/rest/v1/rpc/evidence_private_access',body:JSON.stringify({p_image:image,p_purpose:purpose}),status,response:status===200?JSON.stringify({storage_path:path,version:['approved']}):'denied',mime:status===200?'application/json':'text/plain'})
  const authorize=purpose=>{auth();rpc(purpose)}
