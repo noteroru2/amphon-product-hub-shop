@@ -1,0 +1,38 @@
+name: Evidence Storage PostgreSQL Lab (SYNTHETIC ONLY)
+on:
+  pull_request:
+    paths:
+      - 'release-candidates/evidence_storage_consent_cutover.sql'
+      - 'tests/sql/evidence-storage-consent-lab.sql'
+      - 'tests/evidence-storage-cutover-candidate.test.mjs'
+      - '.github/workflows/evidence-storage-postgres-lab.yml'
+permissions:
+  contents: read
+jobs:
+  storage-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: evidence_synthetic
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d evidence_synthetic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Static candidate tests
+        run: node --test tests/evidence-storage-cutover-candidate.test.mjs
+      - name: Execute RLS SQL with disposable PostgreSQL
+        env:
+          PGPASSWORD: synthetic_only
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -h 127.0.0.1 -U postgres -d evidence_synthetic -X -v ON_ERROR_STOP=1 -f tests/sql/evidence-storage-consent-lab.sql
