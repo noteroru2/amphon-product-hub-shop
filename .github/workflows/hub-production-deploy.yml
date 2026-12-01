@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       VITE_SUPABASE_URL: https://mfpdtlxwdbxitgfzdape.supabase.co
@@ -35,9 +36,9 @@ jobs:
       VITE_FACEBOOK_MARKETPLACE_URL: https://www.facebook.com/marketplace/
       VITE_SHOPEE_SELLER_URL: https://seller.shopee.co.th/
       VITE_ONE2C_ENRICHMENT_ENABLED: 'false'
-      # P6 probe only: keep legacy rendering; no repository variable can switch it prematurely.
-      VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'false'
-      VITE_EVIDENCE_PRIVATE_MEDIA_API: ''
+      # Owner live probe PASS; enable only private image reads, not Publisher.
+      VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'YES_OWNER_ENABLED'
+      VITE_EVIDENCE_PRIVATE_MEDIA_API: https://evidence-media.amphon.co.th/api/private-image
       # Publisher activation is a separate release; no queue UI in P6.
       VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'
       VITE_EVIDENCE_PUBLISHER_API: ''
@@ -57,7 +58,9 @@ jobs:
         run: node --test tests/save-navigation.test.mjs tests/inventory-work-queue.test.mjs tests/hub-operations-guardrails.test.mjs tests/warranty-date.test.mjs tests/battery-condition.test.mjs tests/sold-stock.test.mjs tests/seo-network.test.mjs tests/seo-gsc.test.mjs tests/seo-growth.test.mjs tests/seo-lab.test.mjs tests/seo-connector.test.mjs tests/seo-oauth-navigation.test.mjs
 
       - name: Validate private-media release configuration (Publisher remains OFF)
-        run: node scripts/evidence-hub-build-gate.mjs
+        run: |
+          node scripts/evidence-hub-build-gate.mjs
+          node --test tests/evidence-hub-dark-cutover.test.mjs
 
       - name: Verify and build Hub
         run: npm run build
@@ -102,7 +105,8 @@ jobs:
             fi
             rm -f "$tmp"
 
-            if [ "$live_sha" = "$expected_sha" ] && echo "$home" | grep -q "AMPHON Product Hub"; then
+            live_bundle_path="$(printf '%s' "$home" | grep -m 1 -oE '/assets/index-[^"]+\.js' || true)"
+            if [ "$live_sha" = "$expected_sha" ] && [ "$live_bundle_path" = "$bundle_path" ] && echo "$home" | grep -q "AMPHON Product Hub"; then
               echo "Hub production deploy PASS: $GITHUB_SHA"
               echo "Exact bundle checksum is live: $live_sha"
               exit 0
