@@ -13,3 +13,9 @@ test('journal candidate is isolated from existing source RPC and storage policie
 test('journal retains recovery and idempotency controls', () => {
   for (const marker of ['EVIDENCE_IDEMPOTENCY_KEY_INVALID','EVIDENCE_OPERATION_FENCED','EVIDENCE_OPERATION_BUSY_QUIESCENT_OWNER_RECOVERY_REQUIRED','EVIDENCE_AUTHORIZATION_STALE','EVIDENCE_CHECKPOINT_IMMUTABLE','EVIDENCE_CLEANUP_DISABLED']) assert.ok(sql.includes(marker), marker)
 })
+
+test('service RPC works without widening the private schema boundary', () => {
+  assert.match(sql, /create function public\.evidence_operation\(p_action text,p jsonb\) returns jsonb language sql security definer set search_path='' as \$\$/)
+  assert.doesNotMatch(sql, /grant\s+usage\s+on\s+schema\s+evidence_internal|grant\s+execute\s+on\s+function\s+evidence_internal\.operation\(text,jsonb\)\s+to\s+service_role/i)
+  assert.match(sql, /revoke all on function evidence_internal\.queue_guard\(\)[^;]*evidence_internal\.operation\(text,jsonb\) from public,anon,authenticated,service_role/)
+})

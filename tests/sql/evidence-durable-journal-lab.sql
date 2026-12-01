@@ -6,7 +6,9 @@ CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE service_role NOLOGIN;
 CREATE SCHEMA auth;
 CREATE SCHEMA evidence_internal;
-GRANT USAGE ON SCHEMA auth,evidence_internal TO authenticated,service_role;
+GRANT USAGE ON SCHEMA auth TO authenticated,service_role;
+GRANT USAGE ON SCHEMA evidence_internal TO authenticated;
+-- Match actual deployed private-schema boundary: service_role has no USAGE.
 CREATE TABLE auth.sessions(id uuid primary key,user_id uuid,not_after timestamptz);
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT jsonb_build_object('session_id',current_setting('request.jwt.claim.session_id',true)) $$;
@@ -25,6 +27,7 @@ INSERT INTO public.trade_evidence_images VALUES('00000000-0000-4000-8000-0000000
 INSERT INTO public.commerce_evidence_publication_requests(id,private_media_key,status,evidence_id,image_id,requested_by) VALUES('00000000-0000-4000-8000-000000000005','evidence/00000000-0000-4000-8000-000000000003/00000000-0000-4000-8000-000000000004.webp','PENDING_SOURCE_PR','00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000001');
 DO $$ BEGIN
  IF has_function_privilege('anon','public.evidence_operation(text,jsonb)','EXECUTE') OR has_function_privilege('authenticated','public.evidence_operation(text,jsonb)','EXECUTE') OR NOT has_function_privilege('service_role','public.evidence_operation(text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'journal ACL failed'; END IF;
+ IF has_schema_privilege('service_role','evidence_internal','USAGE') OR has_function_privilege('service_role','evidence_internal.operation(text,jsonb)','EXECUTE') OR NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.evidence_operation(text,jsonb)'::regprocedure) THEN RAISE EXCEPTION 'journal private boundary failed'; END IF;
  IF NOT has_function_privilege('authenticated','evidence_internal.live_session()','EXECUTE') THEN RAISE EXCEPTION 'old helper ACL changed'; END IF;
  IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='evidence_internal' AND c.relkind='r' AND c.relrowsecurity)<>5 THEN RAISE EXCEPTION 'RLS count'; END IF;
 END $$;

@@ -13,3 +13,6 @@ This file lives outside supabase/migrations. Do not apply it to the hosted datab
 - Only after current backup, isolated integration PASS and owner-approved live-session gates: generate narrow migration, revalidate exact diff, apply in controlled release with flags OFF, record actual migration version and ACL/rollback receipt.
 
 Current decision: NO-GO for Production activation. This candidate is not a migration or live E2E receipt.
+
+## P5A real-schema finding (2026-12-01)
+The restored-lab stage call failed with permission denied for schema evidence_internal. Production read-only ACL check confirms service_role lacks schema USAGE while authenticated has USAGE. The old synthetic fixture incorrectly granted it. Use a fixed-search-path SECURITY DEFINER public evidence_operation wrapper with service-only EXECUTE, no direct helper EXECUTE and no schema grant. Existing private RPC/helper ACLs remain unchanged. Re-run synthetic CI and the full restored-lab transaction at the new exact blob; this change alone is not production approval.
