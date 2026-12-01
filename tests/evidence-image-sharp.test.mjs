@@ -244,28 +244,28 @@ test('synthetic Hub -> Worker queue for two sites -> protected Sharp stage; no i
  const fake=async (input,init={})=>{
   const url=new URL(String(input))
   calls.push({method:init.method||'GET',path:url.pathname})
-  if(url.pathname==='/auth/v1/user')return Response.json({id:OWNER})
-  if(url.pathname==='/rest/v1/profiles')return Response.json([{role:'owner',active:true}])
-  if(url.pathname==='/rest/v1/trade_evidence')return Response.json([approvals.evidence])
-  if(url.pathname==='/rest/v1/trade_evidence_images')return Response.json([approvals.image])
-  if(url.pathname==='/rest/v1/commerce_seo_portfolio_projects')return Response.json([
-    approvals.project,{...syntheticSnapshot('winner').project}])
-  if(url.pathname==='/rest/v1/commerce_seo_sites')return Response.json([{id:'amphon'},{id:'winner'}])
-  if(url.pathname==='/rest/v1/commerce_evidence_publication_requests') {
-   if(init.method==='POST') {
-    const body=JSON.parse(init.body)
-    const receipt={id:ID,...body}
+  if(url.pathname==='/rest/v1/rpc/evidence_publisher_queue') {
+   assert.equal(init.method,'POST')
+   assert.equal(init.redirect,'manual')
+   assert.equal(init.headers.authorization,'Bearer synthetic-session')
+   assert.equal(init.headers.apikey,'synthetic-pub-key')
+   const {p_action,p_input}=JSON.parse(init.body)
+   assert.equal(p_action,'STAGE')
+   assert.equal(p_input.evidence_id,E);assert.equal(p_input.image_id,I)
+   const receipts=p_input.targets.map((target,index)=>{
+    const receipt={id:index===0?ID:'99999999-9999-4999-8999-999999999999',
+     ...target,status:'PENDING_SOURCE_PR'}
     saved.push(receipt)
-    return Response.json([receipt])
-   }
-   return Response.json([])
+    return receipt
+   })
+   return Response.json({claim_kind:'ASSESSMENT_ONLY',requests:receipts})
   }
   throw Error('unexpected mocked fetch path: '+url.pathname)
  }
  globalThis.fetch=fake
  try{
   const env={SUPABASE_URL:'https://synthetic.supabase.co',
-    SUPABASE_SECRET_KEY:'synthetic-server-key',SUPABASE_PUBLISHABLE_KEY:'synthetic-pub-key',
+    SUPABASE_PUBLISHABLE_KEY:'synthetic-pub-key',
     ALLOWED_ORIGINS:'https://hub.amphon.co.th',
     EVIDENCE_PUBLISHER_ENABLED:'YES_OWNER_ENABLED',
     EVIDENCE_PR_DISPATCH_ENABLED:'false',STAGED_IMAGES:{async delete(){throw Error('no delete during queue')}}}
