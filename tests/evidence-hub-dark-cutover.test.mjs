@@ -54,10 +54,14 @@ test('owner probe uses only fixed first-party media ingress, both purposes and n
  assert.ok(ui.includes("isOwner && current?.status === 'APPROVED' && current.permission_confirmed && current.privacy_reviewed && image.approved_for_public && <button"))
  assert.ok(ui.includes("testPrivateEvidenceMedia(image),'Private Media: PREVIEW PASS / EXPORT PASS"))
 })
-test('probe-only production build hard-disables both feature flags',()=>{
+test('owner-approved production cutover enables only the exact private media endpoint',()=>{
  const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
- assert.ok(w.includes("VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'false'"))
- assert.ok(w.includes("VITE_EVIDENCE_PRIVATE_MEDIA_API: ''"))
+ assert.ok(w.includes("if: github.ref == 'refs/heads/main'"))
+ assert.ok(w.includes("VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'YES_OWNER_ENABLED'"))
+ assert.ok(w.includes('VITE_EVIDENCE_PRIVATE_MEDIA_API: '+APPROVED_ENDPOINT))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_API: ''"))
+ assert.ok(w.includes('node --test tests/evidence-hub-dark-cutover.test.mjs'))
 })
 
 test('App forwards active owner role to evidence center; admin stays non-owner',()=>{
