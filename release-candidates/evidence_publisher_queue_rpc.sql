@@ -1,6 +1,8 @@
 -- CANDIDATE ONLY. No production migration until exact-schema rehearsal + review.
 -- Requires P6 source_access(), live_session(), durable media and queue_guard().
 -- Queue admission/cancel under the caller's real authenticated JWT; no service key at ingress.
+-- The direct PostgREST RPC must remain dark even if a caller bypasses the Worker.
+alter table evidence_internal.policy add column publisher_queue_enabled boolean not null default false;
 create function evidence_internal.publisher_queue(p_action text,p_input jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $rpc$
 declare actor uuid:=auth.uid(); e public.trade_evidence; i public.trade_evidence_images;
@@ -20,6 +22,9 @@ begin
     or p_action is null or p_action not in ('STAGE','CANCEL') then
   raise exception 'PUBLISHER_INPUT_INVALID' using errcode='22023';
  end if;
+ -- Lock the gate so a disable waits for already-admitted transactions.
+ perform 1 from evidence_internal.policy where id and publisher_queue_enabled for share;
+ if not found then raise exception 'PUBLISHER_DISABLED' using errcode='42501'; end if;
  if p_action='CANCEL' then
   if coalesce(p_input->>'request_id','') !~ '^[0-9a-fA-F-]{36}$' then
    raise exception 'PUBLISHER_INPUT_INVALID' using errcode='22023'; end if;
@@ -42,8 +47,8 @@ begin
   raise exception 'PUBLISHER_INPUT_INVALID' using errcode='22023'; end if;
  select * into e from public.trade_evidence where id=(p_input->>'evidence_id')::uuid for share;
  select * into i from public.trade_evidence_images where id=(p_input->>'image_id')::uuid for share;
- if e.id is null or i.id is null or i.evidence_id<>e.id or e.status<>'APPROVED'
-    or e.approved_at is null or not e.permission_confirmed or not e.privacy_reviewed or not i.approved_for_public then
+ if e.id is null or i.id is null or i.evidence_id is distinct from e.id or e.status is distinct from 'APPROVED'
+    or e.approved_at is null or e.permission_confirmed is not true or e.privacy_reviewed is not true or i.approved_for_public is not true then
   raise exception 'PUBLISHER_REVIEW_REQUIRED' using errcode='22023'; end if;
  -- The same live consent/image authorization used for the private-media EXPORT.
  perform evidence_internal.source_access(i.id,'EXPORT');
