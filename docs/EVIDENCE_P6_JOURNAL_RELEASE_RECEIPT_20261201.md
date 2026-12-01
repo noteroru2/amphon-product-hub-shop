@@ -1,0 +1,7 @@
+# P6 durable journal production receipt — 2026-12-01
+- Source: PR #197 commit 44908ba403fdfdcd9bfaa5c0ccc8d51cabe15a3e, exact candidate blob cf201c27f082a507990f04200124bceb8b4cc37d, owner-reported P5A/P5B PASS, synthetic CI 3/3 PASS.
+- Applied via Supabase migration API at version 20261201102317, name evidence_durable_journal_p6. This file is copied from actual stored remote migration statement, including preflight and postflight assertions. It is a historical release receipt, not a command to reapply or run broad db push. Assertions depend on the prior exact empty-queue production baseline.
+- Backup: owner reports encrypted migration-history supplement uploaded and downloaded/readback checked; Drive metadata confirms unshared storage-migrations-production-20261201.7z, 3809 bytes. Existing DB and auth-schema archives unshared. Archive encryption and contents are not independently inspected by the connector.
+- Postflight: 5 RLS tables; queue, media, operations, enabled mappings all zero; cleanup false; service_role-only public operation RPC, no private schema USAGE; authenticated/anon denied operation RPC. Original 3 Storage policies, private image count 1 and storage migrations 82 unchanged.
+- Security advisor: related INFO rls_enabled_no_policy on intentionally inaccessible private tables; no broader advisory resolution implied.
+- Publisher and Private Media remain OFF. Do not apply #196 or activate before owner live-session/runtime, backup and coordinated signed URL drain gates. No site PR, R2 write or deploy in this release.
