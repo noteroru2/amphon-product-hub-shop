@@ -9,7 +9,7 @@ function harness(options={}) {
  let grants=0,reads=0
  const handler=createPrivateMediaHandler({url,key:'synthetic-publishable',allowedOrigin:origin,
   now:options.now||Date.now,fetchImpl:async(input,init)=>{
-   const u=new URL(input);assert.equal(u.origin,url);assert.equal(init.cache,'no-store');assert.equal(init.redirect,'error')
+   const u=new URL(input);assert.equal(u.origin,url);assert.equal(init.cache,'no-store');assert.equal(init.redirect,'manual')
    if(u.pathname==='/auth/v1/user')return new Response('{}',{status:options.expired?401:200})
    if(u.pathname==='/rest/v1/rpc/evidence_private_access') {
     grants++

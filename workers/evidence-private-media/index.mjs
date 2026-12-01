@@ -31,7 +31,7 @@ function configured(env) {
 }
 
 /** Injectable fetch only for offline synthetic QA. No server-side secrets. */
-export function privateMediaWorker(env,{fetchImpl=fetch,inputTimeoutMs=5000,upstreamTimeoutMs=15000}={}) {
+export function privateMediaWorker(env,{fetchImpl=(input,init)=>globalThis.fetch(input,init),inputTimeoutMs=5000,upstreamTimeoutMs=15000}={}) {
   // Fail closed even when a Cloudflare route or configuration is changed by mistake.
   if(env?.EVIDENCE_PRIVATE_MEDIA_ENABLED!=='YES_OWNER_ENABLED')return async()=>reply('PRIVATE_MEDIA_DISABLED',503)
   if(!configured(env))return async()=>reply('NOT_CONFIGURED',503)

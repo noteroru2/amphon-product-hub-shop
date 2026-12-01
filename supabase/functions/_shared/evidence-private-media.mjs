@@ -19,8 +19,8 @@ export function createPrivateMediaHandler({url,key,fetchImpl=fetch,allowedOrigin
  return async request=>{
   const origin=request.headers.get('origin')
   // No upstream body, exception, path, identity or credential in diagnostics.
-  let stage='REQUEST',authenticated=false
-  const reply=(body,status)=>new Response(body,{status,headers:{...headers,...(origin===allowedOrigin?{'access-control-allow-origin':origin,...(authenticated?{'access-control-expose-headers':'x-amphon-media-stage','x-amphon-media-stage':stage}:{})}:{})}})
+  let stage='REQUEST',authenticated=false,diagnostic=false
+  const reply=(body,status)=>new Response(body,{status,headers:{...headers,...(origin===allowedOrigin?{'access-control-allow-origin':origin,...((authenticated||diagnostic)?{'access-control-expose-headers':'x-amphon-media-stage','x-amphon-media-stage':stage}:{})}:{})}})
   if(origin!==allowedOrigin)return reply('ACCESS_DENIED',403)
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,
    'access-control-allow-origin':origin,'access-control-allow-methods':'POST, OPTIONS',
@@ -36,16 +36,28 @@ export function createPrivateMediaHandler({url,key,fetchImpl=fetch,allowedOrigin
    if(parent){const abort=()=>controller.abort();parent.addEventListener('abort',abort,{once:true});listeners.push(()=>parent.removeEventListener('abort',abort));if(parent.aborted)abort()}
    return controller.signal}
   const lifetime=deadline(60000)
-  const call=(path,init={})=>fetchImpl(new URL(path,url),{...init,headers:{...auth,...init.headers},
-   cache:'no-store',redirect:'error',signal:deadline(upstreamTimeoutMs,lifetime)})
+  // Manual mode is supported on the pinned Workerd runtime. Never follow a
+  // redirect carrying a user bearer; reject every 3xx before using its body.
+  const call=async(path,init={})=>{
+   const response=await fetchImpl(new URL(path,url).href,{...init,headers:{...auth,...init.headers},
+    cache:'no-store',redirect:'manual',signal:deadline(upstreamTimeoutMs,lifetime)})
+   if(response.status>=300&&response.status<400){
+    if(response.body)void response.body.cancel().catch(()=>{})
+    throw Error('UPSTREAM_REDIRECT_DENIED')
+   }
+   return response
+  }
   try {
    const started=now()
    if(!request.body||Number(request.headers.get('content-length')||0)>1024)return reply('REQUEST_INVALID',422)
    let inputBytes
    try {inputBytes=await boundedBytes(request.body,1024,deadline(inputTimeoutMs,lifetime))}
    catch {return reply('REQUEST_INVALID',422)}
-   const text=new TextDecoder('utf8',{fatal:true}).decode(inputBytes)
-   const input=JSON.parse(text)
+   stage='REQUEST_DECODE'
+   let input
+   try {input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(inputBytes))}
+   catch {diagnostic=true;return reply('REQUEST_INVALID',422)}
+   if(!input||typeof input!=='object'||Array.isArray(input))return reply('REQUEST_INVALID',422)
    if(!/^[a-f0-9-]{36}$/i.test(input.image_id||'')||!['PREVIEW','EXPORT'].includes(input.purpose))return reply('REQUEST_INVALID',422)
    const authorize=async()=>{
     stage='AUTH_REQUEST'
@@ -62,7 +74,7 @@ export function createPrivateMediaHandler({url,key,fetchImpl=fetch,allowedOrigin
     if(!response.ok){if(response.body)void response.body.cancel().catch(()=>{});throw Error('DENIED')}
     stage='RPC_RESPONSE'
     const payload=await boundedBytes(response.body,32768,deadline(upstreamTimeoutMs,lifetime))
-    return JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(payload))
+    return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(payload))
    }
    const before=await authorize()
    stage='RPC_PATH'
@@ -78,7 +90,12 @@ export function createPrivateMediaHandler({url,key,fetchImpl=fetch,allowedOrigin
    if(now()-started>=60000||JSON.stringify(before)!==JSON.stringify(after))throw Error('DENIED')
    return new Response(bytes,{headers:{...headers,'access-control-allow-origin':origin,
     'content-type':object.headers.get('content-type'),'content-disposition':'inline; filename="private-evidence"'}})
-  }catch(error){return reply(error?.message==='UNAUTHORIZED'?'UNAUTHORIZED':'ACCESS_DENIED',error?.message==='UNAUTHORIZED'?401:403)}
+  }catch(error){
+   // Before successful authentication disclose only a fixed transport stage, never
+   // identities, upstream errors, storage paths or whether a requested image exists.
+   if(!authenticated&&stage==='AUTH_REQUEST'&&error?.message!=='UNAUTHORIZED')diagnostic=true
+   return reply(error?.message==='UNAUTHORIZED'?'UNAUTHORIZED':'ACCESS_DENIED',error?.message==='UNAUTHORIZED'?401:403)
+  }
   finally{timers.forEach(clearTimeout);listeners.forEach(remove=>remove())}
  }
 }

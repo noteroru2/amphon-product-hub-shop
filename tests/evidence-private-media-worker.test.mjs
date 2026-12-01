@@ -17,7 +17,7 @@ function setup({denied=false,revoked=false}={}) {
  const remote=async(input,init={})=>{
   const u=new URL(input)
   assert.equal(u.origin,url,'never redirect credentials to an arbitrary host')
-  assert.equal(init.redirect,'error')
+  assert.equal(init.redirect,'manual')
   assert.equal(init.cache,'no-store')
   calls.push(u.pathname)
   if(u.pathname==='/auth/v1/user')return Response.json({id:image})
@@ -134,4 +134,33 @@ test('Hub diagnostics allowlist drops untrusted upstream content',async()=>{
   await assert.rejects(loadPrivateEvidenceImage({baseUrl:url,proxyUrl:endpoint,publishableKey:'synthetic',accessToken:'synthetic',imageId:image,purpose:'PREVIEW',
    fetchImpl:async()=>new Response('PRIVATE_BODY',{status:403,headers:{'x-amphon-media-stage':stage}})}),err=>err instanceof Error && err.message==='PRIVATE_MEDIA_ACCESS_DENIED:'+expected)
  }
+})
+
+test('pre-auth transport failure discloses only a fixed stage and malformed JSON is 422',async()=>{
+ const h=privateMediaWorker(env,{fetchImpl:async()=>{throw Error('PRIVATE_UPSTREAM_EXCEPTION')}})
+ const invoke=(body)=>h(new Request(endpoint,{method:'POST',headers:{origin,authorization:'Bearer synthetic'},body}))
+ const failed=await invoke(validBody)
+ assert.equal(failed.status,403)
+ assert.equal(failed.headers.get('x-amphon-media-stage'),'AUTH_REQUEST')
+ assert.equal(await failed.text(),'ACCESS_DENIED')
+ const malformed=await invoke('{')
+ assert.equal(malformed.status,422)
+ assert.equal(malformed.headers.get('x-amphon-media-stage'),'REQUEST_DECODE')
+ assert.equal(await malformed.text(),'REQUEST_INVALID')
+ const noToken=await h(new Request(endpoint,{method:'POST',headers:{origin},body:validBody}))
+ assert.equal(noToken.status,401)
+ assert.equal(noToken.headers.get('x-amphon-media-stage'),null)
+})
+
+test('manual upstream redirect is rejected before credentials can follow Location',async()=>{
+ const calls=[]
+ const h=privateMediaWorker(env,{fetchImpl:async(input,init)=>{
+  calls.push(String(input))
+  assert.equal(init.redirect,'manual')
+  return new Response(null,{status:302,headers:{location:'https://redirect.invalid/steal'}})
+ }})
+ const r=await h(new Request(endpoint,{method:'POST',headers:{origin,authorization:'Bearer synthetic'},body:validBody}))
+ assert.equal(r.status,403)
+ assert.equal(await r.text(),'ACCESS_DENIED')
+ assert.deepEqual(calls,[url+'/auth/v1/user'])
 })

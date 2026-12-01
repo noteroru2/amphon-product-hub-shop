@@ -10,6 +10,7 @@ on:
       - 'src/components/TradeEvidenceCenter.tsx'
       - 'src/App.tsx'
       - 'tests/evidence-private-media-worker.test.mjs'
+      - 'tests/evidence-private-media-workerd.test.mjs'
       - 'tests/evidence-private-access.test.mjs'
       - 'tests/evidence-hub-dark-cutover.test.mjs'
       - 'scripts/evidence-hub-build-gate.mjs'
@@ -25,6 +26,7 @@ on:
       - 'src/components/TradeEvidenceCenter.tsx'
       - 'src/App.tsx'
       - 'tests/evidence-private-media-worker.test.mjs'
+      - 'tests/evidence-private-media-workerd.test.mjs'
       - 'tests/evidence-private-access.test.mjs'
       - 'tests/evidence-hub-dark-cutover.test.mjs'
       - 'scripts/evidence-hub-build-gate.mjs'
@@ -49,6 +51,8 @@ jobs:
       - run: npm ci
       - name: Private media and revocation regressions (synthetic only)
         run: node --test tests/evidence-private-media-worker.test.mjs tests/evidence-private-access.test.mjs tests/evidence-hub-dark-cutover.test.mjs
+      - name: Workerd runtime integration with network-disabled synthetic upstream
+        run: node --test tests/evidence-private-media-workerd.test.mjs
       - name: Require dark unbound Wrangler configuration
         run: |
           node --input-type=module -e '
