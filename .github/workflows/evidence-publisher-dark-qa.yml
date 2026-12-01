@@ -11,6 +11,9 @@ on:
       - 'tests/evidence-publisher-workerd.test.mjs'
       - 'release-candidates/evidence_publisher_queue_rpc.sql'
       - 'tests/fixtures/evidence_publisher_queue_rpc_lab.sql'
+      - 'release-candidates/evidence_publisher_mapping_review.sql'
+      - 'tests/fixtures/evidence_publisher_mapping_review_lab.sql'
+      - 'src/components/TradeEvidenceCenter.tsx'
       - '.github/workflows/evidence-publisher-dark-qa.yml'
   push:
     branches: [main]
@@ -23,6 +26,9 @@ on:
       - 'tests/evidence-publisher-workerd.test.mjs'
       - 'release-candidates/evidence_publisher_queue_rpc.sql'
       - 'tests/fixtures/evidence_publisher_queue_rpc_lab.sql'
+      - 'release-candidates/evidence_publisher_mapping_review.sql'
+      - 'tests/fixtures/evidence_publisher_mapping_review_lab.sql'
+      - 'src/components/TradeEvidenceCenter.tsx'
       - '.github/workflows/evidence-publisher-dark-qa.yml'
 
 permissions:
@@ -81,4 +87,4 @@ jobs:
       - name: Execute candidate on isolated synthetic PostgreSQL 17
         env:
           PGPASSWORD: synthetic-only
-        run: psql -h 127.0.0.1 -U postgres -d evidence_lab -v ON_ERROR_STOP=1 -f tests/fixtures/evidence_publisher_queue_rpc_lab.sql
+        run: psql -h 127.0.0.1 -U postgres -d evidence_lab -v ON_ERROR_STOP=1 -f tests/fixtures/evidence_publisher_mapping_review_lab.sql
