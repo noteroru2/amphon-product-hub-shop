@@ -105,7 +105,8 @@ jobs:
             fi
             rm -f "$tmp"
 
-            if [ "$live_sha" = "$expected_sha" ] && echo "$home" | grep -q "AMPHON Product Hub"; then
+            live_bundle_path="$(printf '%s' "$home" | grep -m 1 -oE '/assets/index-[^"]+\.js' || true)"
+            if [ "$live_sha" = "$expected_sha" ] && [ "$live_bundle_path" = "$bundle_path" ] && echo "$home" | grep -q "AMPHON Product Hub"; then
               echo "Hub production deploy PASS: $GITHUB_SHA"
               echo "Exact bundle checksum is live: $live_sha"
               exit 0

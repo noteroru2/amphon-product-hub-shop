@@ -39,8 +39,10 @@ test('production deploy workflow checks build settings before build and remains 
  assert.ok(w.includes("branches: [main]"))
  assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'"))
  assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_API: ''"))
- assert.ok(w.indexOf('run: node scripts/evidence-hub-build-gate.mjs')>0)
- assert.ok(w.indexOf('run: node scripts/evidence-hub-build-gate.mjs')<w.indexOf('run: npm run build'))
+ const gate=w.indexOf('node scripts/evidence-hub-build-gate.mjs')
+ const regressions=w.indexOf('node --test tests/evidence-hub-dark-cutover.test.mjs')
+ const build=w.indexOf('run: npm run build')
+ assert.ok(gate>0 && regressions>gate && build>regressions)
 })
 
 test('owner probe uses only fixed first-party media ingress, both purposes and no fallback',()=>{
