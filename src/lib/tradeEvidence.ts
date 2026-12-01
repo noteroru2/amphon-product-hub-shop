@@ -292,8 +292,11 @@ export async function testPrivateEvidenceMedia(image: TradeEvidenceImage): Promi
         accessToken:data.session.access_token,imageId:image.id,purpose
       })
       if(!blob.size)throw Error('EMPTY_MEDIA')
-    } catch {
-      throw new Error('Private Media '+purpose+' FAIL — กรุณาเข้าสู่ระบบใหม่หรือตรวจสิทธิ์ภาพ')
+    } catch (err) {
+      const message=err instanceof Error?err.message:''
+      const code=/^PRIVATE_MEDIA_ACCESS_DENIED:(HTTP_[1-5][0-9]{2}(?:_(?:AUTH_BODY|AUTH_REQUEST|RPC_REQUEST|RPC_HTTP|RPC_RESPONSE|RPC_PATH|STORAGE_REQUEST|STORAGE_RESPONSE|STORAGE_BODY|RECHECK))?|INVALID_IMAGE_TYPE)$/.exec(message)?.[1]
+      const safe=code||(message==='EMPTY_MEDIA'||message==='PRIVATE_MEDIA_SIZE_INVALID'||message==='PRIVATE_MEDIA_AUTH_REQUIRED'||message==='PRIVATE_MEDIA_CONFIGURATION_REQUIRED'?message:'NETWORK_OR_RUNTIME')
+      throw new Error('Private Media '+purpose+' FAIL — '+safe)
     }
   }
 }

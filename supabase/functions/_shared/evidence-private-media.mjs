@@ -18,7 +18,9 @@ export function createPrivateMediaHandler({url,key,fetchImpl=fetch,allowedOrigin
   'x-content-type-options':'nosniff','vary':'Origin, Authorization'}
  return async request=>{
   const origin=request.headers.get('origin')
-  const reply=(body,status)=>new Response(body,{status,headers:{...headers,...(origin===allowedOrigin?{'access-control-allow-origin':origin}:{})}})
+  // No upstream body, exception, path, identity or credential in diagnostics.
+  let stage='REQUEST',authenticated=false
+  const reply=(body,status)=>new Response(body,{status,headers:{...headers,...(origin===allowedOrigin?{'access-control-allow-origin':origin,...(authenticated?{'access-control-expose-headers':'x-amphon-media-stage','x-amphon-media-stage':stage}:{})}:{})}})
   if(origin!==allowedOrigin)return reply('ACCESS_DENIED',403)
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,
    'access-control-allow-origin':origin,'access-control-allow-methods':'POST, OPTIONS',
@@ -46,19 +48,33 @@ export function createPrivateMediaHandler({url,key,fetchImpl=fetch,allowedOrigin
    const input=JSON.parse(text)
    if(!/^[a-f0-9-]{36}$/i.test(input.image_id||'')||!['PREVIEW','EXPORT'].includes(input.purpose))return reply('REQUEST_INVALID',422)
    const authorize=async()=>{
+    stage='AUTH_REQUEST'
     const user=await call('/auth/v1/user')
-    if(!user.ok)throw Error('UNAUTHORIZED')
+    if(!user.ok){if(user.body)void user.body.cancel().catch(()=>{});throw Error('UNAUTHORIZED')}
+    authenticated=true
+    // Release the Auth response connection; we need only its verified HTTP status.
+    stage='AUTH_BODY'
+    if(user.body)await user.body.cancel()
+    stage='RPC_REQUEST'
     const response=await call('/rest/v1/rpc/evidence_private_access',{method:'POST',headers:{'content-type':'application/json'},
      body:JSON.stringify({p_image:input.image_id,p_purpose:input.purpose})})
-    if(!response.ok)throw Error('DENIED')
-    return response.json()
+    stage='RPC_HTTP'
+    if(!response.ok){if(response.body)void response.body.cancel().catch(()=>{});throw Error('DENIED')}
+    stage='RPC_RESPONSE'
+    const payload=await boundedBytes(response.body,32768,deadline(upstreamTimeoutMs,lifetime))
+    return JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(payload))
    }
    const before=await authorize()
+   stage='RPC_PATH'
    if(!/^[a-f0-9-]{36}\/[a-z0-9_.-]+\.(?:jpe?g|png|webp)$/i.test(before.storage_path||''))throw Error('DENIED')
+   stage='STORAGE_REQUEST'
    const object=await call('/storage/v1/object/authenticated/trade-evidence-private/'+before.storage_path.split('/').map(encodeURIComponent).join('/'))
+   stage='STORAGE_RESPONSE'
    if(!object.ok||!/^image\/(?:jpeg|png|webp)(?:;|$)/i.test(object.headers.get('content-type')||''))throw Error('DENIED')
+   stage='STORAGE_BODY'
    const bytes=await boundedBytes(object.body,8*1024*1024,deadline(upstreamTimeoutMs,lifetime))
    const after=await authorize()
+   stage='RECHECK'
    if(now()-started>=60000||JSON.stringify(before)!==JSON.stringify(after))throw Error('DENIED')
    return new Response(bytes,{headers:{...headers,'access-control-allow-origin':origin,
     'content-type':object.headers.get('content-type'),'content-disposition':'inline; filename="private-evidence"'}})
