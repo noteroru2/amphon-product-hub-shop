@@ -428,6 +428,19 @@ export function TradeEvidenceCenter({ onBack, isOwner = false }: { onBack: () =>
           {current && locked && <button disabled={busy} onClick={() => status('DRAFT')}>กลับเป็นร่างเพื่อแก้ไข</button>}
           {current?.status === 'DRAFT' && <button disabled={busy || dirty} onClick={() => status('ARCHIVED')}>เก็บเข้าคลัง</button>}
         </div>
+        {isOwner && current?.status === 'APPROVED' && <div className="evidence-share">
+          <h3>อนุมัติปลายทาง Publisher (Owner)</h3>
+          <p>amphon.co.th — /บริการ/รับซื้อโน๊ตบุ๊ค — source commit 58a9627fa244</p>
+          <p>อนุมัติเฉพาะปลายทางนี้ ไม่สร้างคิว ไม่เปิด Publisher และไม่เผยแพร่ภาพหรือเว็บไซต์</p>
+          <button type="button" disabled={busy || dirty} onClick={()=>{
+            if(!window.confirm('อนุมัติหน้า amphon.co.th/บริการ/รับซื้อโน๊ตบุ๊ค ที่ commit 58a9627fa244 สำหรับ Draft PR เท่านั้น?'))return
+            void perform(async()=>{
+              if(!supabase)throw Error('ยังไม่เชื่อมต่อ Supabase')
+              const {data,error}=await supabase.rpc('evidence_publisher_review_mapping',{p_expected_sha:'58a9627fa2446e56bb3ec6df4377ce300454f42c'})
+              if(error||data?.status!=='MAPPING_APPROVED'||data?.queue_enabled!==false)throw Error('Mapping Review FAIL — ตรวจสิทธิ์หรือปลายทาง')
+            },'Mapping Review PASS — อนุมัติปลายทางแล้ว ยังไม่เปิด Publisher')
+          }}><ShieldCheck size={14}/> อนุมัติปลายทาง amphon.co.th</button>
+        </div>}
         {isOwner && import.meta.env.VITE_EVIDENCE_PUBLISHER_UI_ENABLED==='YES_OWNER_ENABLED' && import.meta.env.VITE_EVIDENCE_PUBLISHER_API && current?.status === 'APPROVED' && <EvidencePublisherPanel key={current.id} evidence={current} sites={sourceSites} />}
         {current?.status === 'APPROVED' && <div className="evidence-share">
           <strong>ข้อมูลที่อนุมัติแล้ว พร้อมส่งต่อทีมงาน</strong>
