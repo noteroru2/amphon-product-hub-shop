@@ -39,9 +39,8 @@ jobs:
       # Owner live probe PASS; enable only private image reads, not Publisher.
       VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'YES_OWNER_ENABLED'
       VITE_EVIDENCE_PRIVATE_MEDIA_API: https://evidence-media.amphon.co.th/api/private-image
-      # Owner reviewed exact amphon page. Queue metadata only; protected executor separate.
-      VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'YES_OWNER_ENABLED'
-      VITE_EVIDENCE_PUBLISHER_API: https://evidence-publisher.amphon.co.th
+      # P0: queue UI dark until fresh mapping review and separate activation.
+      VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'
 
     steps:
       - uses: actions/checkout@v4
