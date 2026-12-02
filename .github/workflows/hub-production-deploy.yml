@@ -14,6 +14,12 @@ on:
       - 'scripts/evidence-hub-build-gate.mjs'
       - '.github/workflows/hub-production-deploy.yml'
   workflow_dispatch:
+    inputs:
+      enable_owner_queue:
+        description: 'Enable reviewed Owner-only evidence queue UI (no dispatch, no website deploy)'
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -39,8 +45,9 @@ jobs:
       # Owner live probe PASS; enable only private image reads, not Publisher.
       VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'YES_OWNER_ENABLED'
       VITE_EVIDENCE_PRIVATE_MEDIA_API: https://evidence-media.amphon.co.th/api/private-image
-      # P0: queue UI dark until fresh mapping review and separate activation.
-      VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'
+      # Default dark, including main pushes. Explicit manual activation only after live mapping review.
+      VITE_EVIDENCE_PUBLISHER_UI_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'YES_OWNER_ENABLED' || 'false' }}
+      VITE_EVIDENCE_PUBLISHER_API: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'https://evidence-publisher.amphon.co.th' || '' }}
 
     steps:
       - uses: actions/checkout@v4
