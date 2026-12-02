@@ -9,7 +9,7 @@ begin
  if not found then raise exception 'MAPPING_FORBIDDEN' using errcode='42501';end if;
  perform 1 from public.profiles where id=actor and active and role='owner' for share;
  if not found then raise exception 'MAPPING_FORBIDDEN' using errcode='42501';end if;
- if p_expected_sha is distinct from '3ac0ef3fe39ab0bf874e824702e5e6edc973196d' then raise exception 'MAPPING_REVIEW_REQUIRED' using errcode='22023';end if;
+ if p_expected_sha is distinct from '1df9f78a50a92e032fb0e6a675759e980c015266' then raise exception 'MAPPING_REVIEW_REQUIRED' using errcode='22023';end if;
  perform 1 from evidence_internal.policy where id and not publisher_queue_enabled for share;
  if not found then raise exception 'MAPPING_REVIEW_REQUIRED' using errcode='22023';end if;
  perform 1 from public.commerce_seo_sites s join public.commerce_seo_portfolio_projects p on p.site_id=s.id

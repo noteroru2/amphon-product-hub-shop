@@ -10,9 +10,9 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","session_id":"44444444-4444-4444-8444-444444444444"}',true);
 do $$begin
- begin perform public.evidence_publisher_review_mapping('3ac0ef3fe39ab0bf874e824702e5e6edc973196d');raise exception 'ADMIN_ALLOWED';exception when insufficient_privilege then null;end;
+ begin perform public.evidence_publisher_review_mapping('1df9f78a50a92e032fb0e6a675759e980c015266');raise exception 'ADMIN_ALLOWED';exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","session_id":"55555555-5555-4555-8555-555555555555"}',true);
- begin perform public.evidence_publisher_review_mapping('3ac0ef3fe39ab0bf874e824702e5e6edc973196d');raise exception 'STALE_SESSION_ALLOWED';exception when insufficient_privilege then null;end;
+ begin perform public.evidence_publisher_review_mapping('1df9f78a50a92e032fb0e6a675759e980c015266');raise exception 'STALE_SESSION_ALLOWED';exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","session_id":"33333333-3333-4333-8333-333333333333"}',true);
  begin perform public.evidence_publisher_review_mapping('ee6a8d6304d4cd06674236858924bcf5825e0b26');raise exception 'OLD_SHA_ALLOWED';exception when invalid_parameter_value then null;end;
 end$$;
@@ -20,18 +20,18 @@ reset role;
 update evidence_internal.policy set publisher_queue_enabled=true where id;
 set local role authenticated;
 do $$begin
- begin perform public.evidence_publisher_review_mapping('3ac0ef3fe39ab0bf874e824702e5e6edc973196d');raise exception 'LIVE_QUEUE_ALLOWED';exception when invalid_parameter_value then null;end;
+ begin perform public.evidence_publisher_review_mapping('1df9f78a50a92e032fb0e6a675759e980c015266');raise exception 'LIVE_QUEUE_ALLOWED';exception when invalid_parameter_value then null;end;
 end$$;
 reset role;
 update evidence_internal.policy set publisher_queue_enabled=false where id;
 set local role authenticated;
 do $$begin
- if public.evidence_publisher_review_mapping('3ac0ef3fe39ab0bf874e824702e5e6edc973196d') is distinct from '{"status":"MAPPING_APPROVED","queue_enabled":false}'::jsonb then raise exception 'P0_REVIEW_FAILED';end if;
- if public.evidence_publisher_review_mapping('3ac0ef3fe39ab0bf874e824702e5e6edc973196d') is distinct from '{"status":"MAPPING_APPROVED","queue_enabled":false}'::jsonb then raise exception 'P0_RETRY_FAILED';end if;
+ if public.evidence_publisher_review_mapping('1df9f78a50a92e032fb0e6a675759e980c015266') is distinct from '{"status":"MAPPING_APPROVED","queue_enabled":false}'::jsonb then raise exception 'P0_REVIEW_FAILED';end if;
+ if public.evidence_publisher_review_mapping('1df9f78a50a92e032fb0e6a675759e980c015266') is distinct from '{"status":"MAPPING_APPROVED","queue_enabled":false}'::jsonb then raise exception 'P0_RETRY_FAILED';end if;
 end$$;
 reset role;
 do $$begin
- if not exists(select 1 from public.commerce_evidence_page_source_mappings where site_id='amphon' and enabled and expected_base_sha='3ac0ef3fe39ab0bf874e824702e5e6edc973196d' and reviewed_by='11111111-1111-4111-8111-111111111111' and reviewed_at>'2020-01-01T00:00:00Z') or not exists(select 1 from public.commerce_seo_portfolio_projects where site_id='amphon' and mapping_evidence like '%P1 historical mapping review: SHA ee6a8d6304d4cd06674236858924bcf5825e0b26%') or exists(select 1 from evidence_internal.policy where publisher_queue_enabled) or exists(select 1 from public.commerce_evidence_publication_requests) then raise exception 'P0_POSTFLIGHT';end if;
+ if not exists(select 1 from public.commerce_evidence_page_source_mappings where site_id='amphon' and enabled and expected_base_sha='1df9f78a50a92e032fb0e6a675759e980c015266' and reviewed_by='11111111-1111-4111-8111-111111111111' and reviewed_at>'2020-01-01T00:00:00Z') or not exists(select 1 from public.commerce_seo_portfolio_projects where site_id='amphon' and mapping_evidence like '%P1 historical mapping review: SHA ee6a8d6304d4cd06674236858924bcf5825e0b26%') or exists(select 1 from evidence_internal.policy where publisher_queue_enabled) or exists(select 1 from public.commerce_evidence_publication_requests) then raise exception 'P0_POSTFLIGHT';end if;
 end$$;
 rollback;
 select 'P1 MAPPING RE-REVIEW LAB PASS' as result;
