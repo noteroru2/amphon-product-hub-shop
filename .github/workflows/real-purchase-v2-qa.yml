@@ -1,0 +1,21 @@
+name: Real Purchase V2 Contract QA (NO DEPLOY)
+on:
+  pull_request:
+    paths:
+      - 'scripts/evidence-purchase-v2.mjs'
+      - 'tests/evidence-purchase-v2.test.mjs'
+      - 'release-candidates/purchase_publication_reviews_v2.sql'
+      - '.github/workflows/real-purchase-v2-qa.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/evidence-purchase-v2.test.mjs
