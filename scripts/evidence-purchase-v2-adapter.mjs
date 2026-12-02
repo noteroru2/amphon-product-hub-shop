@@ -20,7 +20,7 @@ export function createPurchaseV2Adapter({query,readPrivateDerivative,getLiveSour
   const result=await query(statement,[id])
   if(!Array.isArray(result?.rows)||result.rows.length!==1)fail()
   const s=result.rows[0].snapshot
-  if(!s||s.review?.id!==id||s.stage?.request_id!==s.receipt?.id||s.receipt?.claim_kind!=='VERIFIED_TRANSACTION'||!['PENDING_SOURCE_PR','DRAFT_PR_OPEN','RELEASED'].includes(s.receipt?.status)||!KEY.test(s.stage?.key||'')||!HASH.test(s.stage?.digest||'')||s.media?.sha256!==s.stage.digest||typeof s.media?.etag!=='string'||s.media.etag.length<1||s.media.consent_at!==s.stage.consent_at||s.stage.id!==s.review.stage_operation_id||!Array.isArray(s.targets)||s.targets.length!==1||!SHA.test(s.targets[0].expected_base_sha||''))fail()
+  if(!s||s.review?.id!==id||s.stage?.request_id!==s.receipt?.id||s.receipt?.claim_kind!=='VERIFIED_TRANSACTION'||!['PENDING_SOURCE_PR','DRAFT_PR_OPEN','RELEASED'].includes(s.receipt?.status)||!KEY.test(s.stage?.key||'')||!HASH.test(s.stage?.digest||'')||s.media?.sha256!==s.stage.digest||typeof s.media?.etag!=='string'||s.media.etag.length<1||s.media.consent_at!==s.stage.consent_at||s.stage.id!==s.review.stage_operation_id||!Array.isArray(s.targets)||s.targets.length!==1||!SHA.test(s.targets[0].expected_base_sha||'')||s.review.target_base_sha!==s.targets[0].expected_base_sha||s.review.target_page_path!==s.targets[0].page_path)fail()
   return s
  }
  return Object.freeze({async prepareReviewedCard(reviewId){
