@@ -429,14 +429,14 @@ export function TradeEvidenceCenter({ onBack, isOwner = false }: { onBack: () =>
           {current?.status === 'DRAFT' && <button disabled={busy || dirty} onClick={() => status('ARCHIVED')}>เก็บเข้าคลัง</button>}
         </div>
         {isOwner && import.meta.env.VITE_EVIDENCE_PUBLISHER_UI_ENABLED!=='YES_OWNER_ENABLED' && current?.status === 'APPROVED' && <div className="evidence-share">
-          <h3>อนุมัติปลายทาง Publisher (Owner)</h3>
-          <p>amphon.co.th — /บริการ/รับซื้อโน๊ตบุ๊ค — source commit 58a9627fa244</p>
+          <h3>อนุมัติปลายทาง Production ใหม่ (Owner)</h3>
+          <p>amphon.co.th — /บริการ/รับซื้อโน๊ตบุ๊ค — branch release/cloudflare-unified-astro7-20261118 — source commit ee6a8d6304d4</p>
           <p>อนุมัติเฉพาะปลายทางนี้ ไม่สร้างคิว ไม่เปิด Publisher และไม่เผยแพร่ภาพหรือเว็บไซต์</p>
           <button type="button" disabled={busy || dirty} onClick={()=>{
-            if(!window.confirm('อนุมัติหน้า amphon.co.th/บริการ/รับซื้อโน๊ตบุ๊ค ที่ commit 58a9627fa244 สำหรับ Draft PR เท่านั้น?'))return
+            if(!window.confirm('อนุมัติหน้า amphon.co.th/บริการ/รับซื้อโน๊ตบุ๊ค ที่ commit ee6a8d6304d4 สำหรับ Draft PR เท่านั้น?'))return
             void perform(async()=>{
               if(!supabase)throw Error('ยังไม่เชื่อมต่อ Supabase')
-              const {data,error}=await supabase.rpc('evidence_publisher_review_mapping',{p_expected_sha:'58a9627fa2446e56bb3ec6df4377ce300454f42c'})
+              const {data,error}=await supabase.rpc('evidence_publisher_review_mapping',{p_expected_sha:'ee6a8d6304d4cd06674236858924bcf5825e0b26'})
               if(error||data?.status!=='MAPPING_APPROVED'||data?.queue_enabled!==false)throw Error('Mapping Review FAIL — ตรวจสิทธิ์หรือปลายทาง')
             },'Mapping Review PASS — อนุมัติปลายทางแล้ว ยังไม่เปิด Publisher')
           }}><ShieldCheck size={14}/> อนุมัติปลายทาง amphon.co.th</button>

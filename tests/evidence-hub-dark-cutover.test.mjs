@@ -41,8 +41,8 @@ test('Hub defaults remain dark; explicit Publisher activation requires both fixe
 test('production deploy workflow checks build settings before build and remains main-only on push',()=>{
  const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
  assert.ok(w.includes("branches: [main]"))
- assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'YES_OWNER_ENABLED'"))
- assert.ok(w.includes('VITE_EVIDENCE_PUBLISHER_API: '+APPROVED_PUBLISHER_ENDPOINT))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'"))
+ assert.ok(!w.includes('VITE_EVIDENCE_PUBLISHER_API:'))
  const gate=w.indexOf('node scripts/evidence-hub-build-gate.mjs')
  const regressions=w.indexOf('node --test tests/evidence-hub-dark-cutover.test.mjs')
  const build=w.indexOf('run: npm run build')
@@ -60,13 +60,13 @@ test('owner probe uses only fixed first-party media ingress, both purposes and n
  assert.ok(ui.includes("isOwner && current?.status === 'APPROVED' && current.permission_confirmed && current.privacy_reviewed && image.approved_for_public && <button"))
  assert.ok(ui.includes("testPrivateEvidenceMedia(image),'Private Media: PREVIEW PASS / EXPORT PASS"))
 })
-test('owner-approved production cutover pins both private-media and metadata queue endpoints',()=>{
+test('P0 keeps private media pinned and metadata queue UI dark',()=>{
  const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
  assert.ok(w.includes("if: github.ref == 'refs/heads/main'"))
  assert.ok(w.includes("VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'YES_OWNER_ENABLED'"))
  assert.ok(w.includes('VITE_EVIDENCE_PRIVATE_MEDIA_API: '+APPROVED_ENDPOINT))
- assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'YES_OWNER_ENABLED'"))
- assert.ok(w.includes('VITE_EVIDENCE_PUBLISHER_API: '+APPROVED_PUBLISHER_ENDPOINT))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'"))
+ assert.ok(!w.includes('VITE_EVIDENCE_PUBLISHER_API:'))
  assert.ok(w.includes('node --test tests/evidence-hub-dark-cutover.test.mjs'))
 })
 
@@ -89,4 +89,9 @@ test('first Publisher release restricts selection to reviewed amphon page and re
  assert.ok(panel.includes("cache:'no-store'"))
  assert.ok(panel.includes("workerUrl!==APPROVED_PUBLISHER_ENDPOINT"))
  assert.doesNotMatch(panel,/console\.|localStorage|workflow.*dispatches/)
+})
+
+test('P0 review pins exact new production SHA and not historic SHA',()=>{
+ assert.ok(ui.includes("p_expected_sha:'ee6a8d6304d4cd06674236858924bcf5825e0b26'"))
+ assert.ok(!ui.includes("p_expected_sha:'58a9627fa2446e56bb3ec6df4377ce300454f42c'"))
 })
