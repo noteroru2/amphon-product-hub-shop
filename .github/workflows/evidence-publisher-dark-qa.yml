@@ -18,6 +18,8 @@ on:
       - 'release-candidates/evidence_publisher_mapping_reconcile_p1.sql'
       - 'tests/fixtures/evidence_publisher_mapping_reconcile_p1_lab.sql'
       - 'src/components/TradeEvidenceCenter.tsx'
+      - '.github/workflows/hub-production-deploy.yml'
+      - 'tests/evidence-hub-dark-cutover.test.mjs'
       - '.github/workflows/evidence-publisher-dark-qa.yml'
   push:
     branches: [main]
@@ -37,6 +39,8 @@ on:
       - 'release-candidates/evidence_publisher_mapping_reconcile_p1.sql'
       - 'tests/fixtures/evidence_publisher_mapping_reconcile_p1_lab.sql'
       - 'src/components/TradeEvidenceCenter.tsx'
+      - '.github/workflows/hub-production-deploy.yml'
+      - 'tests/evidence-hub-dark-cutover.test.mjs'
       - '.github/workflows/evidence-publisher-dark-qa.yml'
 
 permissions:
@@ -55,6 +59,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Verify Hub manual-only queue activation gate
+        run: node --test tests/evidence-hub-dark-cutover.test.mjs
       - name: Node synthetic security tests
         run: node --test tests/evidence-publisher.test.mjs tests/evidence-worker-security.test.mjs
       - name: Workerd runtime integration (closed synthetic network)
