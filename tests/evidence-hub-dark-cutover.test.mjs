@@ -92,6 +92,6 @@ test('first Publisher release restricts selection to reviewed amphon page and re
 })
 
 test('P0 review pins exact new production SHA and not historic SHA',()=>{
- assert.ok(ui.includes("p_expected_sha:'ee6a8d6304d4cd06674236858924bcf5825e0b26'"))
- assert.ok(!ui.includes("p_expected_sha:'58a9627fa2446e56bb3ec6df4377ce300454f42c'"))
+ assert.ok(ui.includes("p_expected_sha:'3ac0ef3fe39ab0bf874e824702e5e6edc973196d'"))
+ assert.ok(!ui.includes("p_expected_sha:'ee6a8d6304d4cd06674236858924bcf5825e0b26'"))
 })
