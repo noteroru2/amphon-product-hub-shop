@@ -11,7 +11,7 @@ create table public.profiles(id uuid primary key,active boolean,role text);
 create table public.trade_evidence(id uuid primary key,kind text,status text,category text,brand text,model text,permission_confirmed boolean,privacy_reviewed boolean,transaction_verified boolean,approved_at timestamptz,transaction_verified_at timestamptz,transaction_verified_by uuid,updated_at timestamptz,occurred_on date,quantity int,transaction_amount numeric,deal_code text,verification_reference text);
 create table public.trade_evidence_images(id uuid primary key,evidence_id uuid,storage_path text,approved_for_public boolean);
 create table evidence_internal.operations(id uuid primary key,kind text,state text,digest text,consent_at timestamptz,key text,request_id uuid);
-create table evidence_internal.media(key text primary key,sha256 text,etag text,written_at timestamptz,consent_at timestamptz,tombstone boolean,busy uuid,terminal_at timestamptz);
+create table evidence_internal.media(key text primary key,sha256 text,etag text,written_at timestamptz,consent_at timestamptz,tombstone boolean,busy uuid,terminal_at timestamptz not null default now());
 create table public.commerce_evidence_publication_requests(id uuid primary key,evidence_id uuid,image_id uuid,site_id text,page_path text,private_media_key text,claim_kind text,status text);
 create table public.commerce_evidence_page_source_mappings(site_id text,page_path text,enabled boolean,reviewed_at timestamptz,reviewed_by uuid,expected_base_sha text,source_path text);
 create table public.commerce_seo_sites(id text primary key,enabled boolean);
@@ -28,7 +28,7 @@ insert into public.commerce_seo_portfolio_projects values('amphon','VERIFIED',fa
 insert into public.commerce_evidence_page_source_mappings values('amphon','/บริการ/รับซื้อโน๊ตบุ๊ค',true,now()-interval '1 day','33333333-3333-4333-8333-333333333333',repeat('a',40),'src/synthetic.md');
 insert into public.commerce_evidence_publication_requests values('66666666-6666-4666-8666-666666666666','11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','amphon','/บริการ/รับซื้อโน๊ตบุ๊ค','evidence/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.webp','VERIFIED_TRANSACTION','DRAFT_PR_OPEN');
 insert into evidence_internal.operations values('44444444-4444-4444-8444-444444444444','STAGE','DONE',repeat('b',64),now()-interval '1 day','evidence/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.webp','66666666-6666-4666-8666-666666666666');
-insert into evidence_internal.media values('evidence/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.webp',repeat('b',64),'synthetic-etag',now()-interval '1 day',now()-interval '1 day',false,null,null);
+insert into evidence_internal.media values('evidence/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.webp',repeat('b',64),'synthetic-etag',now()-interval '1 day',now()-interval '1 day',false,null,now()-interval '2 days');
 create function evidence_internal.lab_record() returns uuid language sql as $$select evidence_internal.record_purchase_v2_review('44444444-4444-4444-8444-444444444444',repeat('b',64),repeat('a',40),'lenovo','อุบลราชธานี','STORE','Lenovo IdeaPad','RAM 8GB','','ตรวจรับแล้ว',true,true,true,true)$$;
 do $$
 declare rid uuid; s jsonb; ro text;
@@ -45,6 +45,12 @@ begin
  update public.trade_evidence set kind='sale';
  begin perform evidence_internal.lab_record();raise exception 'SALE_ACCEPTED';exception when sqlstate '22023' then null;end;
  update public.trade_evidence set kind='purchase';
+ update evidence_internal.media set tombstone=true;
+ begin perform evidence_internal.lab_record();raise exception 'TOMBSTONE_ACCEPTED';exception when sqlstate '22023' then null;end;
+ update evidence_internal.media set tombstone=false;
+ update public.commerce_evidence_publication_requests set status='CANCELLED';
+ begin perform evidence_internal.lab_record();raise exception 'CANCELLED_RECEIPT_ACCEPTED';exception when sqlstate '22023' then null;end;
+ update public.commerce_evidence_publication_requests set status='DRAFT_PR_OPEN';
  update auth.sessions set not_after=now()-interval '1 day';
  begin perform evidence_internal.lab_record();raise exception 'EXPIRED_SESSION_ACCEPTED';exception when insufficient_privilege then null;end;
  update auth.sessions set not_after=now()+interval '1 day';
