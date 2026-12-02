@@ -15,6 +15,8 @@ on:
       - 'tests/fixtures/evidence_publisher_mapping_review_lab.sql'
       - 'release-candidates/evidence_publisher_mapping_reconcile_p0.sql'
       - 'tests/fixtures/evidence_publisher_mapping_reconcile_p0_lab.sql'
+      - 'release-candidates/evidence_publisher_mapping_reconcile_p1.sql'
+      - 'tests/fixtures/evidence_publisher_mapping_reconcile_p1_lab.sql'
       - 'src/components/TradeEvidenceCenter.tsx'
       - '.github/workflows/evidence-publisher-dark-qa.yml'
   push:
@@ -32,6 +34,8 @@ on:
       - 'tests/fixtures/evidence_publisher_mapping_review_lab.sql'
       - 'release-candidates/evidence_publisher_mapping_reconcile_p0.sql'
       - 'tests/fixtures/evidence_publisher_mapping_reconcile_p0_lab.sql'
+      - 'release-candidates/evidence_publisher_mapping_reconcile_p1.sql'
+      - 'tests/fixtures/evidence_publisher_mapping_reconcile_p1_lab.sql'
       - 'src/components/TradeEvidenceCenter.tsx'
       - '.github/workflows/evidence-publisher-dark-qa.yml'
 
@@ -91,4 +95,4 @@ jobs:
       - name: Execute candidate on isolated synthetic PostgreSQL 17
         env:
           PGPASSWORD: synthetic-only
-        run: psql -h 127.0.0.1 -U postgres -d evidence_lab -v ON_ERROR_STOP=1 -f tests/fixtures/evidence_publisher_mapping_reconcile_p0_lab.sql
+        run: psql -h 127.0.0.1 -U postgres -d evidence_lab -v ON_ERROR_STOP=1 -f tests/fixtures/evidence_publisher_mapping_reconcile_p1_lab.sql
