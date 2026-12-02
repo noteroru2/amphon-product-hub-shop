@@ -6,6 +6,8 @@ on:
       - 'tests/evidence-purchase-v2*.test.mjs'
       - 'workers/evidence-publisher/purchase-v2-public-image-policy.mjs'
       - 'release-candidates/purchase_publication_reviews_v2.sql'
+      - 'release-candidates/purchase_publication_adapter_v2.sql'
+      - 'tests/fixtures/purchase_publication_adapter_v2_lab.sql'
       - '.github/workflows/real-purchase-v2-qa.yml'
 permissions:
   contents: read
@@ -20,4 +22,28 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci
-      - run: node --test tests/evidence-purchase-v2.test.mjs tests/evidence-purchase-v2-media.test.mjs
+      - run: node --test tests/evidence-purchase-v2.test.mjs tests/evidence-purchase-v2-media.test.mjs tests/evidence-purchase-v2-adapter.test.mjs
+  postgres-adapter-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-only
+          POSTGRES_DB: evidence_lab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute private adapter candidate on isolated PostgreSQL 17
+        env:
+          PGPASSWORD: synthetic-only
+        run: psql -h 127.0.0.1 -U postgres -d evidence_lab -v ON_ERROR_STOP=1 -f tests/fixtures/purchase_publication_adapter_v2_lab.sql
