@@ -1,5 +1,8 @@
 -- V2 RELEASE CANDIDATE ONLY. Do not apply to production or expose a route.
 -- Requires purchase_publication_reviews_v2.sql. No API grants or storage writes.
+-- V1 media.terminal_at is NOT NULL DEFAULT now(), a retention timestamp, not a
+-- revocation flag. Active exact receipt, live consent, tombstone=false, no busy
+-- operation and written bytes are the authorization gates. Never reset terminal_at.
 -- A future reviewed server bridge must establish verified owner JWT context;
 -- never set auth claims from request data or run this with a client credential.
 create function evidence_internal.load_purchase_v2_snapshot(p_review uuid)
@@ -40,7 +43,7 @@ begin
  and o.kind='STAGE' and o.state='DONE' and o.digest=r.derivative_sha256 and o.consent_at=e.approved_at
  and o.key='evidence/'||e.id::text||'/'||i.id::text||'.webp'
  and q.claim_kind='VERIFIED_TRANSACTION' and q.status in ('PENDING_SOURCE_PR','DRAFT_PR_OPEN','RELEASED')
- and b.sha256=o.digest and b.consent_at=e.approved_at and not b.tombstone and b.busy is null and b.terminal_at is null and b.etag is not null
+ and b.sha256=o.digest and b.consent_at=e.approved_at and not b.tombstone and b.busy is null and b.written_at is not null and b.etag is not null
  and m.site_id='amphon' and m.page_path in ('/บริการ/รับซื้อโน๊ตบุ๊ค','/%E0%B8%9A%E0%B8%A3%E0%B8%B4%E0%B8%81%E0%B8%B2%E0%B8%A3/%E0%B8%A3%E0%B8%B1%E0%B8%9A%E0%B8%8B%E0%B8%B7%E0%B9%89%E0%B8%AD%E0%B9%82%E0%B8%99%E0%B9%8A%E0%B8%95%E0%B8%9A%E0%B8%B8%E0%B9%8A%E0%B8%84')
  and m.enabled and m.reviewed_at is not null and m.reviewed_at<=now() and mr.active and mr.role='owner'
  and m.expected_base_sha=r.target_base_sha and m.page_path=r.target_page_path and m.reviewed_at<=r.reviewed_at and site.enabled and p.mapping_status='VERIFIED' and not p.central_deploy_allowed
@@ -85,7 +88,7 @@ begin
  and length(trim(e.deal_code))>=3 and length(trim(e.verification_reference))>=4
  and i.approved_for_public and i.storage_path like e.id::text||'/%'
  and o.consent_at=e.approved_at and o.key='evidence/'||e.id::text||'/'||i.id::text||'.webp'
- and b.sha256=p_digest and b.consent_at=e.approved_at and b.busy is null and not b.tombstone and b.terminal_at is null and b.etag is not null
+ and b.sha256=p_digest and b.consent_at=e.approved_at and b.busy is null and not b.tombstone and b.written_at is not null and b.etag is not null
  and u.active and u.role='owner' and mr.active and mr.role='owner'
  and m.site_id='amphon' and m.page_path in ('/บริการ/รับซื้อโน๊ตบุ๊ค','/%E0%B8%9A%E0%B8%A3%E0%B8%B4%E0%B8%81%E0%B8%B2%E0%B8%A3/%E0%B8%A3%E0%B8%B1%E0%B8%9A%E0%B8%8B%E0%B8%B7%E0%B9%89%E0%B8%AD%E0%B9%82%E0%B8%99%E0%B9%8A%E0%B8%95%E0%B8%9A%E0%B8%B8%E0%B9%8A%E0%B8%84')
  and m.enabled and m.expected_base_sha=p_target_sha and m.reviewed_at<=now() and site.enabled and p.mapping_status='VERIFIED' and not p.central_deploy_allowed
