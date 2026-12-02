@@ -41,8 +41,11 @@ test('Hub defaults remain dark; explicit Publisher activation requires both fixe
 test('production deploy workflow checks build settings before build and remains main-only on push',()=>{
  const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
  assert.ok(w.includes("branches: [main]"))
- assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'"))
- assert.ok(!w.includes('VITE_EVIDENCE_PUBLISHER_API:'))
+ assert.ok(w.includes("enable_owner_queue:"))
+ assert.ok(w.includes("type: boolean"))
+ assert.ok(w.includes("default: false"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'YES_OWNER_ENABLED' || 'false' }}"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_API: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'https://evidence-publisher.amphon.co.th' || '' }}"))
  const gate=w.indexOf('node scripts/evidence-hub-build-gate.mjs')
  const regressions=w.indexOf('node --test tests/evidence-hub-dark-cutover.test.mjs')
  const build=w.indexOf('run: npm run build')
@@ -60,13 +63,16 @@ test('owner probe uses only fixed first-party media ingress, both purposes and n
  assert.ok(ui.includes("isOwner && current?.status === 'APPROVED' && current.permission_confirmed && current.privacy_reviewed && image.approved_for_public && <button"))
  assert.ok(ui.includes("testPrivateEvidenceMedia(image),'Private Media: PREVIEW PASS / EXPORT PASS"))
 })
-test('P0 keeps private media pinned and metadata queue UI dark',()=>{
+test('P9 keeps private media pinned; queue UI is dark unless explicitly dispatched',()=>{
  const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
  assert.ok(w.includes("if: github.ref == 'refs/heads/main'"))
  assert.ok(w.includes("VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'YES_OWNER_ENABLED'"))
  assert.ok(w.includes('VITE_EVIDENCE_PRIVATE_MEDIA_API: '+APPROVED_ENDPOINT))
- assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'"))
- assert.ok(!w.includes('VITE_EVIDENCE_PUBLISHER_API:'))
+ assert.ok(w.includes("enable_owner_queue:"))
+ assert.ok(w.includes("type: boolean"))
+ assert.ok(w.includes("default: false"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'YES_OWNER_ENABLED' || 'false' }}"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_API: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'https://evidence-publisher.amphon.co.th' || '' }}"))
  assert.ok(w.includes('node --test tests/evidence-hub-dark-cutover.test.mjs'))
 })
 
