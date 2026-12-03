@@ -1,0 +1,43 @@
+name: V2 live denial acceptance (READ ONLY / NO DEPLOY)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/evidence-v2-live-denial-qa.yml'
+permissions:
+  contents: read
+jobs:
+  deny-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Probe exact production review endpoint without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          url='https://evidence-review.amphon.co.th/api/v2/owner-review'
+          origin='https://hub.amphon.co.th'
+          body='{"action":"preview","evidence_id":"00000000-0000-4000-8000-000000000000"}'
+          probe() {
+            expected="$1"; label="$2"; shift 2
+            got="$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$@")"
+            printf '%s: %s (expected %s)\n' "$label" "$got" "$expected"
+            test "$got" = "$expected"
+          }
+          probe 404 'No origin' "$url"
+          probe 404 'Wrong origin' -H 'Origin: https://example.invalid' "$url"
+          probe 404 'Query rejected' -H "Origin: $origin" "$url?probe=1"
+          probe 204 'Allowed CORS preflight' -X OPTIONS -H "Origin: $origin" -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type' "$url"
+          probe 405 'GET rejected' -H "Origin: $origin" "$url"
+          probe 403 'No bearer rejected' -X POST -H "Origin: $origin" -H 'Content-Type: application/json' --data "$body" "$url"
+          probe 403 'Invalid synthetic bearer rejected' -X POST -H "Origin: $origin" -H 'Authorization: Bearer synthetic.invalid.jwt' -H 'Content-Type: application/json' --data "$body" "$url"
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          got="$(curl --silent --show-error --max-time 15 --output "$tmp" --write-out '%{http_code}' -X POST -H "Origin: $origin" -H 'Content-Type: application/json' --data "$body" "$url")"
+          test "$got" = 403
+          jq -e '. == {"error":"V2_REVIEW_UNAVAILABLE","diagnostic":"REQUEST_REJECTED"}' "$tmp" >/dev/null
+          echo 'New worker diagnostic verified: REQUEST_REJECTED'
+          got="$(curl --silent --show-error --max-time 15 --output "$tmp" --write-out '%{http_code}' -X POST -H "Origin: $origin" -H 'Authorization: Bearer synthetic.invalid.jwt' -H 'Content-Type: application/json' --data "$body" "$url")"
+          test "$got" = 403
+          jq -e '.error == "V2_REVIEW_UNAVAILABLE" and (keys == ["diagnostic","error"]) and (.diagnostic == "RPC_REJECTED")' "$tmp" >/dev/null
+          printf 'Synthetic bearer diagnostic: %s\n' "$(jq -r '.diagnostic' "$tmp")"
+          echo 'LIVE_DENIAL_PASS — no real evidence, no real token, no publication or deployment'
