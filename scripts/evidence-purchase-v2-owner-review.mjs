@@ -22,7 +22,7 @@ export function createOwnerReviewHandler({withOwner,loadStage,readPrivateDerivat
   return {s,bytes}
  }
  return async request=>{
-  if(!enabled||request.headers.get('origin')!==origin||new URL(request.url).pathname!=='/api/v2/owner-review'||new URL(request.url).search)return new Response(null,{status:404})
+  if(enabled!==true||request.headers.get('origin')!==origin||new URL(request.url).pathname!=='/api/v2/owner-review'||new URL(request.url).search)return new Response(null,{status:404})
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type'}})
   if(request.method!=='POST')return new Response(null,{status:405,headers})
   try{
@@ -40,11 +40,9 @@ export function createOwnerReviewHandler({withOwner,loadStage,readPrivateDerivat
     }
     if(!/^[A-Za-z0-9_-]{43}$/.test(input.ticket||'')||input.digest!==s.digest||!Array.isArray(input.attestations)||input.attestations.length!==4||input.attestations.some(v=>v!==true)||!input.fields||Object.keys(input.fields).sort().join(',')!==keys.slice().sort().join(',')||keys.some(k=>typeof input.fields[k]!=='string'))deny()
     // Atomic one-use ticket consumption, bound to exact owner/session/snapshot.
-    const t=await tickets.consume(digestTicket(input.ticket),ctx.ownerId,ctx.sessionId)
-    if(!t||t.expires<=now()||t.ownerId!==ctx.ownerId||t.sessionId!==ctx.sessionId||!isDeepStrictEqual(t.snapshot,s))deny()
-    // Must atomically record with exact snapshot revision and validate using
-    // createPurchaseV2Adapter before committing; rollback on any mismatch.
-    const result=await recordAndValidate(ctx,s,input.fields,input.attestations)
+    // Consume ticket, lock current snapshot, record and validate within ONE
+    // server DB transaction. A failure rolls back the write and consumption.
+    const result=await recordAndValidate(ctx,s,input.fields,input.attestations,digestTicket(input.ticket))
     if(result?.status!=='REVIEWED_CANDIDATE_ONLY'||result.public_release!==false||result.media_public!==false)deny()
     return Response.json({status:'REVIEWED_PRIVATE_ONLY',media_public:false,public_release:false,production_deployed:false},{headers})
    })
