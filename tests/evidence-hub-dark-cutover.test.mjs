@@ -101,3 +101,21 @@ test('P0 review pins exact new production SHA and not historic SHA',()=>{
  assert.ok(ui.includes("p_expected_sha:'1df9f78a50a92e032fb0e6a675759e980c015266'"))
  assert.ok(!ui.includes("p_expected_sha:'ee6a8d6304d4cd06674236858924bcf5825e0b26'"))
 })
+
+
+test('V2 review requires explicit manual activation alongside V1 and private media',()=>{
+ const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
+ const v2=readFileSync(new URL('../src/components/PurchaseV2OwnerReview.tsx',import.meta.url),'utf8')
+ assert.ok(w.includes('enable_purchase_v2_review:'))
+ assert.ok(w.includes("needs.release_guard.outputs.deploy_allowed == 'true'"))
+ assert.ok(w.includes('V2-related release requires explicit manual dispatch'))
+ assert.ok(w.includes("inputs.enable_owner_queue && inputs.enable_purchase_v2_review"))
+ assert.ok(ui.includes("isOwner && import.meta.env.VITE_PURCHASE_V2_REVIEW_ENABLED==='YES_OWNER_ENABLED'"))
+ assert.ok(ui.includes("current.kind==='purchase' && current.category==='notebook'"))
+ assert.ok(v2.includes("if(size>1048576)"))
+ assert.ok(v2.includes("https://evidence-review.amphon.co.th/api/v2/owner-review"))
+ assert.ok(v2.includes("v.public_release!==false"))
+ assert.throws(()=>validateBuildEnv({VITE_PURCHASE_V2_REVIEW_ENABLED:'YES_OWNER_ENABLED'}))
+ assert.throws(()=>validateBuildEnv({VITE_PURCHASE_V2_REVIEW_ENABLED:'true'}))
+ assert.equal(validateBuildEnv({VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PRIVATE_MEDIA_API:APPROVED_ENDPOINT,VITE_EVIDENCE_PUBLISHER_UI_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PUBLISHER_API:APPROVED_PUBLISHER_ENDPOINT,VITE_PURCHASE_V2_REVIEW_ENABLED:'YES_OWNER_ENABLED'}),'YES_OWNER_ENABLED')
+})

@@ -1,0 +1,10 @@
+{
+  "name": "amphon-evidence-v2-review",
+  "main": "index.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "EVIDENCE_V2_FREE_ENABLED": "false"
+  }
+}

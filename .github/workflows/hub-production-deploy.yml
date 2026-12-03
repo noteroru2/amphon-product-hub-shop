@@ -20,6 +20,11 @@ on:
         type: boolean
         required: true
         default: false
+      enable_purchase_v2_review:
+        description: 'Enable private V2 Owner review only after proof and security acceptance (requires owner queue)'
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -29,8 +34,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  release_guard:
+    runs-on: ubuntu-latest
+    outputs:
+      deploy_allowed: ${{ steps.guard.outputs.deploy_allowed }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Keep V2-related main pushes dark; require a controlled manual release
+        id: guard
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          ENABLE_V1: ${{ inputs.enable_owner_queue }}
+          ENABLE_V2: ${{ inputs.enable_purchase_v2_review }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            if [ "$ENABLE_V2" = true ] && [ "$ENABLE_V1" != true ]; then
+              echo 'V2 requires preserving the existing Owner queue'; exit 1
+            fi
+            echo 'deploy_allowed=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          test "$EVENT" = push
+          git cat-file -e "$BEFORE^{commit}"
+          git diff --name-only "$BEFORE" "$AFTER" > "$RUNNER_TEMP/hub-changes.txt"
+          if grep -Eq '^(src/components/(PurchaseV2OwnerReview|TradeEvidenceCenter)\.tsx|workers/evidence-v2-review/.*|\.github/workflows/hub-production-deploy\.yml|scripts/evidence-hub-build-gate\.mjs)$' "$RUNNER_TEMP/hub-changes.txt"; then
+            echo 'V2-related release requires explicit manual dispatch; existing Hub untouched'
+            echo 'deploy_allowed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'deploy_allowed=true' >> "$GITHUB_OUTPUT"
+          fi
   deploy:
-    if: github.ref == 'refs/heads/main'
+    needs: release_guard
+    if: github.ref == 'refs/heads/main' && needs.release_guard.outputs.deploy_allowed == 'true'
     runs-on: ubuntu-latest
     env:
       VITE_SUPABASE_URL: https://mfpdtlxwdbxitgfzdape.supabase.co
@@ -48,6 +89,8 @@ jobs:
       # Default dark, including main pushes. Explicit manual activation only after live mapping review.
       VITE_EVIDENCE_PUBLISHER_UI_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'YES_OWNER_ENABLED' || 'false' }}
       VITE_EVIDENCE_PUBLISHER_API: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'https://evidence-publisher.amphon.co.th' || '' }}
+
+      VITE_PURCHASE_V2_REVIEW_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && inputs.enable_purchase_v2_review && 'YES_OWNER_ENABLED' || 'false' }}
 
     steps:
       - uses: actions/checkout@v4
