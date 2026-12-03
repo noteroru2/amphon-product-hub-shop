@@ -11,7 +11,7 @@ const ETAG=/^"[^"\r\n]{1,128}"$/
 const MAX=1048576
 const enc=new TextEncoder()
 const deny=(code)=>{throw Error('V2_FREE_WORKER_DENIED'+(code?':'+code:''))}
-const safeCodes=new Set(["PROOF_INVALID","LIVE_API_TRANSPORT","LIVE_API_AUTH","LIVE_API_RESPONSE","LIVE_VERSION_MISMATCH","R2_TRANSPORT","R2_AUTH","R2_PRECONDITION","R2_RESPONSE","R2_BYTES_MISMATCH","SNAPSHOT_CHANGED"])
+const safeCodes=new Set(["PROOF_INVALID","LIVE_API_TRANSPORT","LIVE_API_AUTH","LIVE_API_RESPONSE","LIVE_VERSION_MISMATCH","R2_TRANSPORT","R2_AUTH","R2_PRECONDITION","R2_RESPONSE","R2_BYTES_MISMATCH","R2_SIGNING","R2_HTTP_400","R2_HTTP_404","R2_HTTP_429","R2_ETAG","R2_MIME","R2_ENCODING","R2_BODY","SNAPSHOT_CHANGED"])
 export function freeVerificationDiagnostic(error){
  const code=typeof error?.message==='string'&&error.message.startsWith('V2_FREE_WORKER_DENIED:')?error.message.slice('V2_FREE_WORKER_DENIED:'.length):''
  return safeCodes.has(code)?code:null
@@ -33,7 +33,7 @@ async function bounded(r,limit){
 export function createFreeR2Reader({accountId,accessKeyId,secretAccessKey,fetchImpl=fetch,now=()=>new Date()}){
  if(!ACCOUNT.test(accountId||'')||typeof accessKeyId!=='string'||accessKeyId.length<10||typeof secretAccessKey!=='string'||secretAccessKey.length<20)deny()
  return async(key,proof)=>{
-  let failure='R2_RESPONSE'
+  let failure='R2_SIGNING'
   try{
    if(!KEY.test(key||'')||!ETAG.test(proof?.etag||'')||!Number.isInteger(proof.bytes)||proof.bytes<12||proof.bytes>MAX)deny()
    const host=accountId+'.r2.cloudflarestorage.com',path='/amphon-evidence-staged-private/'+key.split('/').map(encodeURIComponent).join('/')
@@ -44,9 +44,17 @@ export function createFreeR2Reader({accountId,accessKeyId,secretAccessKey,fetchI
    const signing=await hmac(await hmac(await hmac(await hmac(enc.encode('AWS4'+secretAccessKey),date),'auto'),'s3'),'aws4_request')
    const signature=hex(await hmac(signing,['AWS4-HMAC-SHA256',stamp,scope,await hash(req)].join('\n')))
    failure='R2_TRANSPORT'
-   const r=await fetchImpl('https://'+host+path,{method:'GET',headers:{'if-match':proof.etag,'x-amz-content-sha256':empty,'x-amz-date':stamp,authorization:'AWS4-HMAC-SHA256 Credential='+accessKeyId+'/'+scope+', SignedHeaders='+signed+', Signature='+signature},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)})
-   failure=r.status===401||r.status===403?'R2_AUTH':r.status===412?'R2_PRECONDITION':'R2_RESPONSE'
-   if(r.status!==200||r.headers.get('etag')!==proof.etag||r.headers.get('content-type')!=='image/webp'||r.headers.get('content-encoding')!==null)deny()
+   const r=await fetchImpl('https://'+host+path,{method:'GET',headers:{'accept-encoding':'identity','if-match':proof.etag,'x-amz-content-sha256':empty,'x-amz-date':stamp,authorization:'AWS4-HMAC-SHA256 Credential='+accessKeyId+'/'+scope+', SignedHeaders='+signed+', Signature='+signature},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)})
+   // Request the exact uncompressed representation. An explicit identity
+   // coding means no transformation; all other codings remain denied.
+   failure=r.status===401||r.status===403?'R2_AUTH':r.status===412?'R2_PRECONDITION':r.status===400?'R2_HTTP_400':r.status===404?'R2_HTTP_404':r.status===429?'R2_HTTP_429':'R2_RESPONSE'
+   const reject=(code)=>{failure=code;void r.body?.cancel().catch(()=>{});deny()}
+   if(r.status!==200)reject(failure)
+   if(r.headers.get('etag')!==proof.etag)reject('R2_ETAG')
+   if(r.headers.get('content-type')!=='image/webp')reject('R2_MIME')
+   const coding=r.headers.get('content-encoding')
+   if(coding!==null&&coding.toLowerCase()!=='identity')reject('R2_ENCODING')
+   failure='R2_BODY'
    const b=await bounded(r,proof.bytes)
    if(b.byteLength!==proof.bytes)deny()
    return b
