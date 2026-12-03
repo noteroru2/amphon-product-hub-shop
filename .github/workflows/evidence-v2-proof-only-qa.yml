@@ -7,6 +7,11 @@ on:
       - 'scripts/evidence-purchase-v2*.mjs'
       - 'workers/evidence-publisher/purchase-v2-free-verifier.mjs'
       - 'tests/evidence-purchase-v2*.test.mjs'
+      - 'workers/evidence-v2-review/**'
+      - 'src/components/PurchaseV2OwnerReview.tsx'
+      - 'src/components/TradeEvidenceCenter.tsx'
+      - 'scripts/evidence-hub-build-gate.mjs'
+      - 'tests/evidence-hub-dark-cutover.test.mjs'
 permissions:
   contents: read
 jobs:
@@ -21,4 +26,4 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci
-      - run: node --test tests/evidence-purchase-v2-free.test.mjs tests/evidence-purchase-v2-runtime.test.mjs
+      - run: node --test tests/evidence-purchase-v2-free.test.mjs tests/evidence-purchase-v2-runtime.test.mjs tests/evidence-purchase-v2-free-bridge.test.mjs tests/evidence-hub-dark-cutover.test.mjs
