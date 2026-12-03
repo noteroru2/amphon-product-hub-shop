@@ -1,0 +1,24 @@
+name: V2 isolated Sharp proof QA (NO DEPLOY)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/evidence-v2-sharp-proof.yml'
+      - '.github/workflows/evidence-v2-proof-only-qa.yml'
+      - 'scripts/evidence-purchase-v2*.mjs'
+      - 'workers/evidence-publisher/purchase-v2-free-verifier.mjs'
+      - 'tests/evidence-purchase-v2*.test.mjs'
+permissions:
+  contents: read
+jobs:
+  proof-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: node --test tests/evidence-purchase-v2-free.test.mjs tests/evidence-purchase-v2-runtime.test.mjs
