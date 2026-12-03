@@ -18,6 +18,7 @@ create table public.commerce_seo_sites(id text primary key,enabled boolean);
 create table public.commerce_seo_portfolio_projects(site_id text primary key,mapping_status text,central_deploy_allowed boolean,production_repo text,production_branch text);
 \ir ../../release-candidates/purchase_publication_reviews_v2.sql
 \ir ../../release-candidates/purchase_publication_adapter_v2.sql
+\ir ../../release-candidates/purchase_publication_preview_v2.sql
 insert into public.profiles values ('33333333-3333-4333-8333-333333333333',true,'owner');
 insert into auth.sessions values ('77777777-7777-4777-8777-777777777777','33333333-3333-4333-8333-333333333333',now()+interval '1 day');
 select set_config('lab.actor','33333333-3333-4333-8333-333333333333',true),set_config('lab.session','77777777-7777-4777-8777-777777777777',true);
@@ -66,6 +67,39 @@ begin
  update public.trade_evidence set permission_confirmed=true;
  update evidence_internal.purchase_publication_reviews_v2 set revoked_at=now() where id=rid;
  begin perform evidence_internal.load_purchase_v2_snapshot(rid);raise exception 'REVIEW_REVOKED_ACCEPTED';exception when sqlstate '22023' then null;end;
+end $$;
+do $$
+declare s jsonb; ro text; eid uuid:='11111111-1111-4111-8111-111111111111';
+begin
+ foreach ro in array array['anon','authenticated','service_role'] loop
+  if has_table_privilege(ro,'evidence_internal.purchase_v2_preview_tickets','select') or has_function_privilege(ro,'evidence_internal.load_purchase_v2_stage(uuid)','execute') or has_function_privilege(ro,'evidence_internal.issue_purchase_v2_ticket(text,uuid,jsonb)','execute') or has_function_privilege(ro,'evidence_internal.consume_purchase_v2_ticket(text,uuid,jsonb)','execute') then raise exception 'PREVIEW_GRANT_LEAK'; end if;
+ end loop;
+ s:=evidence_internal.load_purchase_v2_stage(eid);
+ if s->>'digest'<>repeat('b',64) or s->>'target_sha'<>repeat('a',40) then raise exception 'BAD_STAGE'; end if;
+ perform evidence_internal.issue_purchase_v2_ticket(repeat('1',64),eid,s);
+ -- Another live session for the same owner cannot consume the ticket.
+ insert into auth.sessions values ('88888888-8888-4888-8888-888888888888','33333333-3333-4333-8333-333333333333',now()+interval '1 day');
+ perform set_config('lab.session','88888888-8888-4888-8888-888888888888',true);
+ begin perform evidence_internal.consume_purchase_v2_ticket(repeat('1',64),eid,s);raise exception 'CROSS_SESSION_ACCEPTED';exception when sqlstate '22023' then null;end;
+ perform set_config('lab.session','77777777-7777-4777-8777-777777777777',true);
+ perform evidence_internal.consume_purchase_v2_ticket(repeat('1',64),eid,s);
+ begin perform evidence_internal.consume_purchase_v2_ticket(repeat('1',64),eid,s);raise exception 'REPLAY_ACCEPTED';exception when sqlstate '22023' then null;end;
+ perform evidence_internal.issue_purchase_v2_ticket(repeat('2',64),eid,s);
+ update evidence_internal.purchase_v2_preview_tickets set expires_at=clock_timestamp()-interval '1 second' where token_hash=repeat('2',64);
+ begin perform evidence_internal.consume_purchase_v2_ticket(repeat('2',64),eid,s);raise exception 'EXPIRED_ACCEPTED';exception when sqlstate '22023' then null;end;
+ perform evidence_internal.issue_purchase_v2_ticket(repeat('3',64),eid,s);
+ update public.trade_evidence set updated_at=updated_at+interval '1 second';
+ begin perform evidence_internal.consume_purchase_v2_ticket(repeat('3',64),eid,s);raise exception 'STALE_REVISION_ACCEPTED';exception when sqlstate '22023' then null;end;
+ update public.trade_evidence set updated_at=updated_at-interval '1 second';
+ perform evidence_internal.issue_purchase_v2_ticket(repeat('4',64),eid,s);
+ begin
+  perform evidence_internal.consume_purchase_v2_ticket(repeat('4',64),eid,s);
+  raise exception 'SYNTHETIC_ROLLBACK' using errcode='22023';
+ exception when sqlstate '22023' then null;end;
+ if exists(select 1 from evidence_internal.purchase_v2_preview_tickets where token_hash=repeat('4',64) and consumed_at is not null) then raise exception 'CONSUMPTION_NOT_ROLLED_BACK';end if;
+ update public.trade_evidence set permission_confirmed=false;
+ begin perform evidence_internal.load_purchase_v2_stage(eid);raise exception 'WITHDRAWN_STAGE_ACCEPTED';exception when sqlstate '22023' then null;end;
+ update public.trade_evidence set permission_confirmed=true;
 end $$;
 rollback;
 \echo V2_PRIVATE_ADAPTER_LAB_PASS
