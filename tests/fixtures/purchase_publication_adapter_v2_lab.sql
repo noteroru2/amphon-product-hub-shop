@@ -127,5 +127,45 @@ begin
 end $$;
 reset role;
 update public.profiles set active=true where role='owner';
+
+-- Free-tier mechanical proof: realistic STAGE checkpoint and requester.
+alter table public.commerce_evidence_publication_requests add column requested_by uuid;
+alter table evidence_internal.operations add column checkpoints jsonb;
+update public.commerce_evidence_publication_requests set requested_by='33333333-3333-4333-8333-333333333333';
+update evidence_internal.operations set checkpoints=jsonb_build_object('object',jsonb_build_object('sha256',digest,'etag','synthetic-etag','bytes',93032));
+\ir ../../release-candidates/purchase_publication_free_proof_v2.sql
+do $$
+declare ro text;
+begin
+ foreach ro in array array['anon','authenticated'] loop
+  if has_function_privilege(ro,'public.evidence_v2_record_sharp_proof(uuid,uuid,text,text,integer,integer,integer,text,uuid,uuid,bigint)','execute') or has_function_privilege(ro,'evidence_internal.record_purchase_v2_sharp_proof(uuid,uuid,text,text,integer,integer,integer,text,uuid,uuid,bigint)','execute') or has_table_privilege(ro,'evidence_internal.purchase_v2_sharp_proofs','select') then raise exception 'FREE_PROOF_GRANT_LEAK';end if;
+ end loop;
+ if has_table_privilege('service_role','evidence_internal.purchase_v2_sharp_proofs','insert') then raise exception 'FREE_PROOF_DIRECT_WRITE';end if;
+end $$;
+-- Service-only proof may run without an Owner JWT; never synthesize one.
+select set_config('lab.actor','',true);
+set local role service_role;
+do $$
+declare r jsonb;
+begin
+ r:=public.evidence_v2_record_sharp_proof('66666666-6666-4666-8666-666666666666','44444444-4444-4444-8444-444444444444',repeat('b',64),'synthetic-etag',93032,720,1280,repeat('a',40),'77777777-7777-4777-8777-777777777777','88888888-8888-4888-8888-888888888888',1234);
+ if r->>'status'<>'SHARP_PROOF_PRIVATE_ONLY' or r->>'media_public'<>'false' then raise exception 'FREE_PROOF_RECEIPT_INVALID';end if;
+ begin
+ perform public.evidence_v2_record_sharp_proof('66666666-6666-4666-8666-666666666666','44444444-4444-4444-8444-444444444444',repeat('b',64),'wrong-etag',93032,720,1280,repeat('a',40),'77777777-7777-4777-8777-777777777777','88888888-8888-4888-8888-888888888888',1234);
+ raise exception 'BAD_ETAG_ACCEPTED';
+ exception when sqlstate '22023' then null;end;
+end $$;
+reset role;
+select set_config('lab.actor','33333333-3333-4333-8333-333333333333',true);
+do $$
+begin
+ if not exists(select 1 from evidence_internal.purchase_v2_sharp_proofs p where p.snapshot=evidence_internal.load_purchase_v2_stage('11111111-1111-4111-8111-111111111111')) then raise exception 'PROOF_SNAPSHOT_DRIFT';end if;
+ update public.trade_evidence set permission_confirmed=false;
+ begin
+ perform evidence_internal.record_purchase_v2_sharp_proof('66666666-6666-4666-8666-666666666666','44444444-4444-4444-8444-444444444444',repeat('b',64),'synthetic-etag',93032,720,1280,repeat('a',40),'77777777-7777-4777-8777-777777777777','88888888-8888-4888-8888-888888888888',1234);
+ raise exception 'WITHDRAWN_PROOF_ACCEPTED';
+ exception when sqlstate '22023' then null;end;
+ update public.trade_evidence set permission_confirmed=true;
+end $$;
 rollback;
 \echo V2_PRIVATE_ADAPTER_LAB_PASS
