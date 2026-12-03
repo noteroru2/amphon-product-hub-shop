@@ -19,6 +19,7 @@ create table public.commerce_seo_portfolio_projects(site_id text primary key,map
 \ir ../../release-candidates/purchase_publication_reviews_v2.sql
 \ir ../../release-candidates/purchase_publication_adapter_v2.sql
 \ir ../../release-candidates/purchase_publication_preview_v2.sql
+\ir ../../release-candidates/purchase_publication_runtime_v2.sql
 insert into public.profiles values ('33333333-3333-4333-8333-333333333333',true,'owner');
 insert into auth.sessions values ('77777777-7777-4777-8777-777777777777','33333333-3333-4333-8333-333333333333',now()+interval '1 day');
 select set_config('lab.actor','33333333-3333-4333-8333-333333333333',true),set_config('lab.session','77777777-7777-4777-8777-777777777777',true);
@@ -101,5 +102,30 @@ begin
  begin perform evidence_internal.load_purchase_v2_stage(eid);raise exception 'WITHDRAWN_STAGE_ACCEPTED';exception when sqlstate '22023' then null;end;
  update public.trade_evidence set permission_confirmed=true;
 end $$;
+do $$
+declare ro text; a jsonb;
+begin
+ foreach ro in array array['anon','authenticated','service_role'] loop
+  if has_function_privilege(ro,'evidence_internal.verify_purchase_v2_actor()','execute') or pg_has_role(ro,'evidence_v2_runtime','MEMBER') or pg_has_role(ro,'evidence_v2_login','MEMBER') then raise exception 'RUNTIME_GRANT_LEAK';end if;
+ end loop;
+ if not pg_has_role('evidence_v2_login','evidence_v2_runtime','MEMBER') or exists(select 1 from pg_roles where rolname in ('evidence_v2_login','evidence_v2_runtime') and (rolcanlogin or rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication)) then raise exception 'RUNTIME_ROLE_INVALID';end if;
+ if has_table_privilege('evidence_v2_runtime','evidence_internal.purchase_publication_reviews_v2','select') or has_table_privilege('evidence_v2_runtime','evidence_internal.purchase_v2_preview_tickets','insert') then raise exception 'RUNTIME_TABLE_GRANT';end if;
+end $$;
+set local role evidence_v2_runtime;
+do $$
+declare a jsonb;
+begin
+ a:=evidence_internal.verify_purchase_v2_actor();
+ if a->>'owner_id'<>'33333333-3333-4333-8333-333333333333' or a->>'session_id'<>'77777777-7777-4777-8777-777777777777' then raise exception 'RUNTIME_OWNER_INVALID';end if;
+end $$;
+reset role;
+update public.profiles set active=false where role='owner';
+set local role evidence_v2_runtime;
+do $$
+begin
+ begin perform evidence_internal.verify_purchase_v2_actor();raise exception 'INACTIVE_OWNER_ACCEPTED';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
+update public.profiles set active=true where role='owner';
 rollback;
 \echo V2_PRIVATE_ADAPTER_LAB_PASS
