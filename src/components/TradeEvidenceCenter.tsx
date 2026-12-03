@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PurchaseV2OwnerReview } from './PurchaseV2OwnerReview'
 import { EvidencePublisherPanel } from './EvidencePublisherPanel'
 import { ArrowLeft, BadgeCheck, Camera, ClipboardCopy, FileText, ImagePlus, LoaderCircle, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import {
@@ -442,6 +443,7 @@ export function TradeEvidenceCenter({ onBack, isOwner = false }: { onBack: () =>
           }}><ShieldCheck size={14}/> อนุมัติปลายทาง amphon.co.th</button>
         </div>}
         {isOwner && import.meta.env.VITE_EVIDENCE_PUBLISHER_UI_ENABLED==='YES_OWNER_ENABLED' && import.meta.env.VITE_EVIDENCE_PUBLISHER_API && !dirty && !busy && current?.status === 'APPROVED' && <EvidencePublisherPanel key={current.id} evidence={current} sites={sourceSites} />}
+        {isOwner && import.meta.env.VITE_PURCHASE_V2_REVIEW_ENABLED==='YES_OWNER_ENABLED' && !dirty && !busy && current?.status==='APPROVED' && current.kind==='purchase' && current.transaction_verified && current.permission_confirmed && current.privacy_reviewed && <PurchaseV2OwnerReview key={current.id} evidenceId={current.id}/>}
         {current?.status === 'APPROVED' && <div className="evidence-share">
           <strong>ข้อมูลที่อนุมัติแล้ว พร้อมส่งต่อทีมงาน</strong>
           <p>คัดลอกข้อความและข้อมูลที่ตรวจแล้วได้ รูปยังเป็นส่วนตัว และยังไม่โพสต์หรือเผยแพร่โดยอัตโนมัติ</p>
