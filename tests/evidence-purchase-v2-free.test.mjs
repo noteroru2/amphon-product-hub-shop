@@ -39,10 +39,29 @@ test('R2 requests identity representation, accepts only exact identity bytes and
  }})
  assert.deepEqual(await make({'content-encoding':'identity'})(key,proof),new Uint8Array(bytes))
  for(const [headers,status,code] of [
-  [{},400,'R2_HTTP_400'],[{},404,'R2_HTTP_404'],[{},429,'R2_HTTP_429'],
+  [{},400,'R2_S3_NON_XML_400'],[{},404,'R2_HTTP_404'],[{},429,'R2_HTTP_429'],
   [{etag:'"changed"'},200,'R2_ETAG'],[{'content-type':'application/octet-stream'},200,'R2_MIME'],
   [{'content-encoding':'gzip'},200,'R2_ENCODING'],[{'content-encoding':'br'},200,'R2_ENCODING'],
   [{'content-length':String(bytes.length+1)},200,'R2_BODY']
  ])await assert.rejects(make(headers,status)(key,proof),{message:'V2_FREE_WORKER_DENIED:'+code})
  await assert.rejects(make({},200,bytes.subarray(0,bytes.length-1))(key,proof),/V2_FREE_WORKER_DENIED:R2_BODY/)
+})
+
+test('R2 HTTP 400 diagnostics map only fixed S3 codes and never expose XML or credentials',async()=>{
+ const make=(xml,headers={})=>createFreeR2Reader({accountId:account,accessKeyId:'synthetic-read-access',secretAccessKey:'synthetic-read-secret-000000',fetchImpl:async()=>new Response(xml,{status:400,headers:{'content-type':'application/xml',...headers}})})
+ const xml=(code,msg='private secret not for output')=>'<Error><Code>'+code+'</Code><Message>'+msg+'</Message><RequestId>private-id</RequestId></Error>'
+ for(const [body,code] of [
+  [xml('InvalidAccessKeyId'),'R2_S3_INVALID_ACCESS_KEY'],[xml('AuthorizationHeaderMalformed'),'R2_S3_INVALID_AUTH_HEADER'],
+  [xml('InvalidArgument','Credential has invalid access key ID format: private-data'),'R2_S3_INVALID_ACCESS_KEY'],
+  [xml('InvalidArgument','Authorization header missing private-data'),'R2_S3_INVALID_AUTH_HEADER'],
+  [xml('InvalidRequest','Header not supported: private-data'),'R2_S3_UNSUPPORTED'],
+  [xml('InvalidArgument'),'R2_S3_INVALID_ARGUMENT'],[xml('InvalidRequest'),'R2_S3_INVALID_REQUEST'],
+  [xml('SignatureDoesNotMatch'),'R2_S3_SIGNATURE_MISMATCH'],[xml('InvalidDigest'),'R2_S3_DIGEST'],
+  [xml('ClientDisconnect'),'R2_S3_CLIENT_DISCONNECT'],[xml('IncompleteBody'),'R2_S3_INCOMPLETE_BODY'],
+  [xml('SecretValue'),'R2_HTTP_400'],['<html>private-data</html>','R2_S3_NON_XML_400'],
+  [xml('InvalidArgument','x'.repeat(9000)),'R2_HTTP_400']
+ ])await assert.rejects(make(body)(key,proof),{message:'V2_FREE_WORKER_DENIED:'+code})
+ let calls=0
+ const bad=createFreeR2Reader({accountId:account,accessKeyId:'synthetic bad key',secretAccessKey:'synthetic-read-secret-000000',fetchImpl:async()=>{calls++;throw Error('not called')}})
+ await assert.rejects(bad(key,proof),{message:'V2_FREE_WORKER_DENIED:R2_CREDENTIAL_FORMAT'});assert.equal(calls,0)
 })
