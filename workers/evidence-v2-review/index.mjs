@@ -1,6 +1,6 @@
 // DRAFT ONLY; no route, deploy or paid runtime. Uses an actual Owner JWT via
 // PostgREST, a dedicated Worker-only capability, and private GET-only R2.
-import {createFreeR2Reader,createFreeLiveVersionReader,verifyFreeWorkerDerivative} from '../evidence-publisher/purchase-v2-free-verifier.mjs'
+import {createFreeR2Reader,createFreeLiveVersionReader,verifyFreeWorkerDerivative,freeVerificationDiagnostic} from '../evidence-publisher/purchase-v2-free-verifier.mjs'
 const ORIGIN='https://hub.amphon.co.th'
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
 const HASH=/^[a-f0-9]{64}$/
@@ -37,7 +37,7 @@ export function createFreeOwnerReviewHandler({enabled=false,rpc,readPrivate,getL
   if(enabled!==true||request.headers.get('origin')!==ORIGIN||new URL(request.url).pathname!=='/api/v2/owner-review'||new URL(request.url).search)return new Response(null,{status:404,headers:{'cache-control':'no-store'}})
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, content-type'}})
   if(request.method!=='POST')return new Response(null,{status:405,headers})
-  let diagnostic='REQUEST_REJECTED'
+  let diagnostic='REQUEST_REJECTED', authorizedStart=false
   try{
    const jwt=request.headers.get('authorization')||''
    if(jwt.length>12000||!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(jwt)||!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))deny()
@@ -55,7 +55,7 @@ export function createFreeOwnerReviewHandler({enabled=false,rpc,readPrivate,getL
    const verified=await verifyFreeWorkerDerivative({readPrivate,getLiveVersion,loadTrusted:async()=>{
     const r=await call(attempt?'RECHECK':'START',attempt?{attempt_id:attempt}:{})
     if(!UUID.test(r?.attempt_id||'')||r.stage?.evidence_id!==input.evidence_id||(attempt&&r.attempt_id!==attempt))deny()
-    attempt=r.attempt_id
+    attempt=r.attempt_id;authorizedStart=true
     return {stage:r.stage,proof:r.proof}
    }})
    if(input.action==='preview'){
@@ -68,7 +68,7 @@ export function createFreeOwnerReviewHandler({enabled=false,rpc,readPrivate,getL
    const result=await call('APPROVE',{attempt_id:attempt,ticket_hash:await hash(input.ticket),digest:input.digest,fields:input.fields,attestations:input.attestations})
    if(result?.status!=='REVIEWED_PRIVATE_ONLY'||result.media_public!==false||result.public_release!==false||result.production_deployed!==false)deny()
    return response({status:'REVIEWED_PRIVATE_ONLY',media_public:false,public_release:false,production_deployed:false})
-  }catch{return response({error:'V2_REVIEW_UNAVAILABLE',diagnostic},403)}
+  }catch(e){return response({error:'V2_REVIEW_UNAVAILABLE',diagnostic:authorizedStart&&diagnostic==='VERIFICATION_REJECTED'?(freeVerificationDiagnostic(e)||diagnostic):diagnostic},403)}
  }
 }
 export function createFreeReviewWorker(env,fetchImpl=fetch){
