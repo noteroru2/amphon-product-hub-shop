@@ -10,7 +10,12 @@ const KEY=/^evidence\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.webp$/
 const ETAG=/^"[^"\r\n]{1,128}"$/
 const MAX=1048576
 const enc=new TextEncoder()
-const deny=()=>{throw Error('V2_FREE_WORKER_DENIED')}
+const deny=(code)=>{throw Error('V2_FREE_WORKER_DENIED'+(code?':'+code:''))}
+const safeCodes=new Set(["PROOF_INVALID","LIVE_API_TRANSPORT","LIVE_API_AUTH","LIVE_API_RESPONSE","LIVE_VERSION_MISMATCH","R2_TRANSPORT","R2_AUTH","R2_PRECONDITION","R2_RESPONSE","R2_BYTES_MISMATCH","SNAPSHOT_CHANGED"])
+export function freeVerificationDiagnostic(error){
+ const code=typeof error?.message==='string'&&error.message.startsWith('V2_FREE_WORKER_DENIED:')?error.message.slice('V2_FREE_WORKER_DENIED:'.length):''
+ return safeCodes.has(code)?code:null
+}
 const hex=bytes=>Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('')
 const hash=async bytes=>hex(await crypto.subtle.digest('SHA-256',typeof bytes==='string'?enc.encode(bytes):bytes))
 async function hmac(key,message){return new Uint8Array(await crypto.subtle.sign('HMAC',await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['sign']),enc.encode(message)))}
@@ -28,6 +33,7 @@ async function bounded(r,limit){
 export function createFreeR2Reader({accountId,accessKeyId,secretAccessKey,fetchImpl=fetch,now=()=>new Date()}){
  if(!ACCOUNT.test(accountId||'')||typeof accessKeyId!=='string'||accessKeyId.length<10||typeof secretAccessKey!=='string'||secretAccessKey.length<20)deny()
  return async(key,proof)=>{
+  let failure='R2_RESPONSE'
   try{
    if(!KEY.test(key||'')||!ETAG.test(proof?.etag||'')||!Number.isInteger(proof.bytes)||proof.bytes<12||proof.bytes>MAX)deny()
    const host=accountId+'.r2.cloudflarestorage.com',path='/amphon-evidence-staged-private/'+key.split('/').map(encodeURIComponent).join('/')
@@ -37,26 +43,30 @@ export function createFreeR2Reader({accountId,accessKeyId,secretAccessKey,fetchI
    const req=['GET',path,'',canonical,signed,empty].join('\n')
    const signing=await hmac(await hmac(await hmac(await hmac(enc.encode('AWS4'+secretAccessKey),date),'auto'),'s3'),'aws4_request')
    const signature=hex(await hmac(signing,['AWS4-HMAC-SHA256',stamp,scope,await hash(req)].join('\n')))
+   failure='R2_TRANSPORT'
    const r=await fetchImpl('https://'+host+path,{method:'GET',headers:{'if-match':proof.etag,'x-amz-content-sha256':empty,'x-amz-date':stamp,authorization:'AWS4-HMAC-SHA256 Credential='+accessKeyId+'/'+scope+', SignedHeaders='+signed+', Signature='+signature},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)})
+   failure=r.status===401||r.status===403?'R2_AUTH':r.status===412?'R2_PRECONDITION':'R2_RESPONSE'
    if(r.status!==200||r.headers.get('etag')!==proof.etag||r.headers.get('content-type')!=='image/webp'||r.headers.get('content-encoding')!==null)deny()
    const b=await bounded(r,proof.bytes)
    if(b.byteLength!==proof.bytes)deny()
    return b
-  }catch{deny()}
+  }catch{deny(failure)}
  }
 }
 export function createFreeLiveVersionReader({accountId,apiToken,fetchImpl=fetch}){
  if(!ACCOUNT.test(accountId||'')||typeof apiToken!=='string'||apiToken.length<20)deny()
  const url='https://api.cloudflare.com/client/v4/accounts/'+accountId+'/workers/scripts/amphon-co-th-production/deployments?per_page=10'
  return async()=>{
+  let failure='LIVE_API_TRANSPORT'
   try{const r=await fetchImpl(url,{method:'GET',headers:{authorization:'Bearer '+apiToken},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)})
+   failure=r.status===401||r.status===403?'LIVE_API_AUTH':'LIVE_API_RESPONSE'
    const v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bounded(r,131072)))
    const ds=v?.result?.deployments
    if(v?.success!==true||!Array.isArray(ds)||!ds.length||ds.some(d=>!Number.isFinite(Date.parse(d?.created_on))))deny()
    const d=[...ds].sort((a,b)=>Date.parse(b.created_on)-Date.parse(a.created_on))[0]
    if(!UUID.test(d.id||'')||d.versions?.length!==1||d.versions[0]?.percentage!==100||!UUID.test(d.versions[0]?.version_id||''))deny()
    return d.versions[0].version_id
-  }catch{deny()}
+  }catch{deny(failure)}
  }
 }
 function valid(stage,p){
@@ -66,12 +76,15 @@ export async function verifyFreeWorkerDerivative({loadTrusted,readPrivate,getLiv
  try{
   // loadTrusted is owner/session-bound private DB transport, never browser input.
   // It must debit a bounded pilot budget BEFORE returning the first snapshot.
-  const first=await loadTrusted();valid(first.stage,first.proof)
-  if(await getLiveVersion()!==first.proof.version_id)deny()
+  const first=await loadTrusted()
+  try{valid(first.stage,first.proof)}catch{deny('PROOF_INVALID')}
+  if(await getLiveVersion()!==first.proof.version_id)deny('LIVE_VERSION_MISMATCH')
   const bytes=await readPrivate(first.stage.key,first.proof)
-  if(!(bytes instanceof Uint8Array)||bytes.byteLength!==first.proof.bytes||await hash(bytes)!==first.stage.digest)deny()
-  const again=await loadTrusted();valid(again.stage,again.proof)
-  if(canon(first)!==canon(again)||await getLiveVersion()!==first.proof.version_id)deny()
+  if(!(bytes instanceof Uint8Array)||bytes.byteLength!==first.proof.bytes||await hash(bytes)!==first.stage.digest)deny('R2_BYTES_MISMATCH')
+  const again=await loadTrusted()
+  try{valid(again.stage,again.proof)}catch{deny('SNAPSHOT_CHANGED')}
+  if(canon(first)!==canon(again))deny('SNAPSHOT_CHANGED')
+  if(await getLiveVersion()!==first.proof.version_id)deny('LIVE_VERSION_MISMATCH')
   return {stage:first.stage,bytes,format:'webp',metadata_stripped:true,width:first.proof.width,height:first.proof.height}
- }catch{deny()}
+ }catch(e){deny(freeVerificationDiagnostic(e)||undefined)}
 }
