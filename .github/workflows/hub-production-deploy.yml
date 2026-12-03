@@ -63,101 +63,7 @@ jobs:
           test "$EVENT" = push
           git cat-file -e "$BEFORE^{commit}"
           git diff --name-only "$BEFORE" "$AFTER" > "$RUNNER_TEMP/hub-changes.txt"
-          if grep -Eq '^(src/components/PurchaseV2OwnerReview\.tsx|workers/evidence-v2-review/.*|\.github/workflows/hub-production-deploy\.yml|scripts/evidence-hub-build-gate\.mjs)
-    runs-on: ubuntu-latest
-    env:
-      VITE_SUPABASE_URL: https://mfpdtlxwdbxitgfzdape.supabase.co
-      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_TWyHir8t7-LO7PZLHAzR6Q_yXjDRK5-
-      VITE_R2_UPLOAD_API: https://amphon-product-images.noteroru2.workers.dev
-      VITE_ALLOW_SIGNUP: 'false'
-      VITE_PUBLIC_APP_URL: https://hub.amphon.co.th
-      VITE_SALES_SITE_URL: https://shop.amphon.co.th
-      VITE_FACEBOOK_MARKETPLACE_URL: https://www.facebook.com/marketplace/
-      VITE_SHOPEE_SELLER_URL: https://seller.shopee.co.th/
-      VITE_ONE2C_ENRICHMENT_ENABLED: 'false'
-      # Owner live probe PASS; enable only private image reads, not Publisher.
-      VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'YES_OWNER_ENABLED'
-      VITE_EVIDENCE_PRIVATE_MEDIA_API: https://evidence-media.amphon.co.th/api/private-image
-      # Default dark, including main pushes. Explicit manual activation only after live mapping review.
-      VITE_EVIDENCE_PUBLISHER_UI_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'YES_OWNER_ENABLED' || 'false' }}
-      VITE_EVIDENCE_PUBLISHER_API: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'https://evidence-publisher.amphon.co.th' || '' }}
-
-      VITE_PURCHASE_V2_REVIEW_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && inputs.enable_purchase_v2_review && 'YES_OWNER_ENABLED' || 'false' }}
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Verify save and navigation regressions
-        run: node --test tests/save-navigation.test.mjs tests/inventory-work-queue.test.mjs tests/hub-operations-guardrails.test.mjs tests/warranty-date.test.mjs tests/battery-condition.test.mjs tests/sold-stock.test.mjs tests/seo-network.test.mjs tests/seo-gsc.test.mjs tests/seo-growth.test.mjs tests/seo-lab.test.mjs tests/seo-connector.test.mjs tests/seo-oauth-navigation.test.mjs
-
-      - name: Validate fixed private-media and Publisher queue endpoints
-        run: |
-          node scripts/evidence-hub-build-gate.mjs
-          node --test tests/evidence-hub-dark-cutover.test.mjs
-
-      - name: Verify and build Hub
-        run: npm run build
-
-      - name: Stamp release
-        shell: bash
-        run: |
-          printf '{"commit":"%s","builtAt":"%s"}\n' "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > dist/release.json
-
-      - name: Require Cloudflare deployment credential
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::Missing repository secret CLOUDFLARE_API_TOKEN"
-            exit 1
-          fi
-
-      - name: Deploy AMPHON Product Hub
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx wrangler deploy --config wrangler.jsonc
-
-      - name: Verify live deployment
-        shell: bash
-        run: |
-          bundle_path="$(grep -m 1 -oE '/assets/index-[^"]+\.js' dist/index.html)"
-          if [ -z "$bundle_path" ] || [ ! -f "dist$bundle_path" ]; then
-            echo "::error::Unable to resolve built Hub bundle from dist/index.html"
-            exit 1
-          fi
-          expected_sha="$(sha256sum "dist$bundle_path" | awk '{print $1}')"
-          echo "Verifying exact deployed bundle: $bundle_path ($expected_sha)"
-
-          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
-            tmp="$(mktemp)"
-            home="$(curl -fsS --max-time 15 https://hub.amphon.co.th/ || true)"
-            if curl -fsS --max-time 20 "https://hub.amphon.co.th$bundle_path" -o "$tmp"; then
-              live_sha="$(sha256sum "$tmp" | awk '{print $1}')"
-            else
-              live_sha=""
-            fi
-            rm -f "$tmp"
-
-            live_bundle_path="$(printf '%s' "$home" | grep -m 1 -oE '/assets/index-[^"]+\.js' || true)"
-            if [ "$live_sha" = "$expected_sha" ] && [ "$live_bundle_path" = "$bundle_path" ] && echo "$home" | grep -q "AMPHON Product Hub"; then
-              echo "Hub production deploy PASS: $GITHUB_SHA"
-              echo "Exact bundle checksum is live: $live_sha"
-              exit 0
-            fi
-            echo "Attempt $i: expected=$expected_sha live=${live_sha:-missing}"
-            sleep 5
-          done
-          echo "::error::hub.amphon.co.th did not expose the exact deployed bundle"
-          exit 1
- "$RUNNER_TEMP/hub-changes.txt"; then
+          if grep -Eq '^(src/components/(PurchaseV2OwnerReview|TradeEvidenceCenter)\.tsx|workers/evidence-v2-review/.*|\.github/workflows/hub-production-deploy\.yml|scripts/evidence-hub-build-gate\.mjs)$' "$RUNNER_TEMP/hub-changes.txt"; then
             echo 'V2-related release requires explicit manual dispatch; existing Hub untouched'
             echo 'deploy_allowed=false' >> "$GITHUB_OUTPUT"
           else
@@ -183,6 +89,8 @@ jobs:
       # Default dark, including main pushes. Explicit manual activation only after live mapping review.
       VITE_EVIDENCE_PUBLISHER_UI_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'YES_OWNER_ENABLED' || 'false' }}
       VITE_EVIDENCE_PUBLISHER_API: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'https://evidence-publisher.amphon.co.th' || '' }}
+
+      VITE_PURCHASE_V2_REVIEW_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && inputs.enable_purchase_v2_review && 'YES_OWNER_ENABLED' || 'false' }}
 
     steps:
       - uses: actions/checkout@v4
