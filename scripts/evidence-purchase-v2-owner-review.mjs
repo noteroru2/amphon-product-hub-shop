@@ -28,14 +28,17 @@ export function createOwnerReviewHandler({withOwner,loadStage,readPrivateDerivat
   try{
    const bearer=request.headers.get('authorization')||'';if(!/^Bearer [^\s]+$/.test(bearer))deny()
    const reader=request.body?.getReader();if(!reader)deny();let size=0;const chunks=[];let timer;const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('DENIED')),5000)});try{while(true){const {done,value}=await Promise.race([reader.read(),deadline]);if(done)break;size+=value.length;if(size>4096)deny();chunks.push(value)}}finally{clearTimeout(timer);void reader.cancel().catch(()=>{});reader.releaseLock()}
-   const input=JSON.parse(Buffer.concat(chunks).toString('utf8'))
-   if(!UUID.test(input?.evidence_id||'')||!['preview','approve'].includes(input.action))deny()
+   if(!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))deny()
+   const input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)))
+   if(!input||typeof input!=='object'||Array.isArray(input)||!UUID.test(input.evidence_id||'')||!['preview','approve'].includes(input.action))deny()
+   const allowed=input.action==='preview'?['action','evidence_id']:['action','evidence_id','ticket','digest','fields','attestations']
+   if(Object.keys(input).sort().join(',')!==allowed.sort().join(','))deny()
    return await withOwner(bearer,async ctx=>{
     if(!UUID.test(ctx?.ownerId||'')||!UUID.test(ctx?.sessionId||''))deny()
     const {s,bytes}=await verify(ctx,input.evidence_id)
     if(input.action==='preview'){
      const ticket=randomBytes(32).toString('base64url')
-     await tickets.issue(digestTicket(ticket),{ownerId:ctx.ownerId,sessionId:ctx.sessionId,snapshot:s,expires:now()+120000})
+     await tickets.issue(ctx,digestTicket(ticket),{ownerId:ctx.ownerId,sessionId:ctx.sessionId,snapshot:s,expires:now()+120000})
      return new Response(bytes,{headers:{...headers,'Content-Type':'image/webp','x-amphon-derivative-sha256':s.digest,'x-amphon-review-ticket':ticket}})
     }
     if(!/^[A-Za-z0-9_-]{43}$/.test(input.ticket||'')||input.digest!==s.digest||!Array.isArray(input.attestations)||input.attestations.length!==4||input.attestations.some(v=>v!==true)||!input.fields||Object.keys(input.fields).sort().join(',')!==keys.slice().sort().join(',')||keys.some(k=>typeof input.fields[k]!=='string'))deny()
