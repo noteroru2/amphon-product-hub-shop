@@ -5,7 +5,8 @@ import {pathToFileURL} from 'node:url'
 import {storeAdapter} from './evidence-draft-pr.mjs'
 import {evidenceServiceHeaders} from '../src/lib/evidenceSupabaseServerAuth.mjs'
 import {inspectReviewedDerivative} from './evidence-purchase-v2-derivative.mjs'
-import {createPrivateR2Reader,createLiveSourceVerifier} from './evidence-purchase-v2-runtime.mjs'
+import {createLiveSourceVerifier} from './evidence-purchase-v2-runtime.mjs'
+import {createFreeR2Reader} from '../workers/evidence-publisher/purchase-v2-free-verifier.mjs'
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
 const MAX=1048576
 const deny=()=>{throw Error('V2_FREE_PROOF_DENIED')}
@@ -23,7 +24,7 @@ export async function verifyFreeSharpProof({requestId,buildId,versionId,runId,st
  async function load(){return {s:await store.loadSnapshot(requestId),ops:await store.operations.forRequest(requestId)}}
  const first=await load(),{o,head,sha}=validate(first.s,first.ops,requestId)
  if(await getLiveSha()!==sha)deny()
- const bytes=await readPrivate(o.key,{maxBytes:8388608,expectedEtag:head.etag})
+ const bytes=await readPrivate(o.key,{bytes:head.bytes,etag:head.etag})
  if(bytes.length!==head.bytes||bytes.length>MAX)deny()
  const meta=await inspectReviewedDerivative(bytes,o.digest)
  if(!isDeepStrictEqual(first,await load())||await getLiveSha()!==sha)deny()
@@ -35,7 +36,7 @@ async function run(env){
  if(env.GITHUB_REPOSITORY!=='noteroru2/amphon-product-hub-shop'||env.GITHUB_REF!=='refs/heads/main'||env.GITHUB_ACTOR!=='noteroru2'||env.GITHUB_EVENT_NAME!=='workflow_dispatch'||env.EVIDENCE_FREE_PROOF_ENABLED!=='YES_OWNER_ENABLED')deny()
  const {REQUEST_ID:requestId,BUILD_ID:buildId,VERSION_ID:versionId,GITHUB_RUN_ID:runId,AMPHON_SEO_SUPABASE_URL:url,AMPHON_SEO_SERVICE_ROLE_KEY:secret}=env
  const store=storeAdapter(url,secret)
- const readPrivate=createPrivateR2Reader({accountId:env.AMPHON_CLOUDFLARE_ACCOUNT_ID,accessKeyId:env.AMPHON_R2_ACCESS_KEY_ID,secretAccessKey:env.AMPHON_R2_SECRET_ACCESS_KEY})
+ const readPrivate=createFreeR2Reader({accountId:env.AMPHON_CLOUDFLARE_ACCOUNT_ID,accessKeyId:env.AMPHON_R2_ACCESS_KEY_ID,secretAccessKey:env.AMPHON_R2_SECRET_ACCESS_KEY})
  const getLiveSha=createLiveSourceVerifier({accountId:env.AMPHON_CLOUDFLARE_ACCOUNT_ID,apiToken:env.AMPHON_CLOUDFLARE_API_TOKEN,workerTag:env.WORKER_TAG,buildId,expectedVersion:versionId})
  const saveProof=async body=>{
   const res=await fetch(new URL('/rest/v1/rpc/evidence_v2_record_sharp_proof',url),{method:'POST',headers:{...evidenceServiceHeaders(secret),'content-type':'application/json'},body:JSON.stringify(body),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(16000)})
