@@ -52,7 +52,7 @@ begin
  if not found then raise exception 'V2_FREE_DENIED' using errcode='42501';end if;
  perform 1 from public.profiles where id=actor and active and role='owner' for share;
  if not found then raise exception 'V2_FREE_DENIED' using errcode='42501';end if;
- if p_capability is null or p_capability !~ '^[a-f0-9]{64}$' or p_action not in ('START','RECHECK','ISSUE','APPROVE') or jsonb_typeof(p_input) is distinct from 'object' then raise exception 'V2_FREE_DENIED' using errcode='42501';end if;
+ if p_capability is null or p_capability !~ '^[a-f0-9]{64}$' or p_action is null or p_action not in ('START','RECHECK','ISSUE','APPROVE') or jsonb_typeof(p_input) is distinct from 'object' then raise exception 'V2_FREE_DENIED' using errcode='42501';end if;
  select * into strict pol from evidence_internal.purchase_v2_free_policy where id for update;
  if not pol.enabled or pol.capability_hash is null or pol.capability_hash<>encode(sha256(convert_to(p_capability,'UTF8')),'hex') then raise exception 'V2_FREE_DENIED' using errcode='42501';end if;
  bundle:=evidence_internal.load_purchase_v2_free_bundle(p_evidence);
@@ -64,7 +64,7 @@ begin
    values(actor,sid,p_evidence,bundle,clock_timestamp()+interval '120 seconds') returning * into a;
   return bundle||jsonb_build_object('attempt_id',a.id);
  end if;
- select * into strict a from evidence_internal.purchase_v2_free_attempts where id=(p_input->>'attempt_id')::uuid and owner_id=actor and session_id=sid and evidence_id=p_evidence and purchase_v2_free_attempts.bundle=evidence_internal.load_purchase_v2_free_bundle(p_evidence) and finished_at is null and expires_at>clock_timestamp() for update;
+ select * into strict a from evidence_internal.purchase_v2_free_attempts where id=(p_input->>'attempt_id')::uuid and owner_id=actor and session_id=sid and evidence_id=p_evidence and finished_at is null and expires_at>clock_timestamp() for update;
  if a.bundle is distinct from bundle then raise exception 'V2_FREE_DENIED' using errcode='22023';end if;
  if p_action='RECHECK' then return bundle||jsonb_build_object('attempt_id',a.id);end if;
  -- Every completed attempt is single use. Approval additionally consumes
@@ -86,7 +86,7 @@ begin
  end loop;
  rid:=evidence_internal.record_purchase_v2_review((stage->>'stage_id')::uuid,stage->>'digest',stage->>'target_sha',f->>'brand',f->>'province',f->>'method',btrim(f->>'title'),btrim(f->>'specs'),btrim(f->>'condition'),btrim(f->>'summary'),true,true,true,true);
  snap:=evidence_internal.load_purchase_v2_snapshot(rid);
- if (snap->'evidence'->>'quantity')::int not between 1 and 10000 or (snap->'evidence'->>'occurred_on')::date>today or snap->'evidence'->>'occurred_on' is null or snap->'review'->>'derivative_sha256' is distinct from stage->>'digest' then raise exception 'V2_FREE_DENIED' using errcode='22023';end if;
+ if (snap->'evidence'->>'quantity')::int not between 1 and 10000 or (snap->'evidence'->>'quantity') is null or (snap->'evidence'->>'occurred_on')::date>today or snap->'evidence'->>'occurred_on' is null or snap->'review'->>'derivative_sha256' is distinct from stage->>'digest' then raise exception 'V2_FREE_DENIED' using errcode='22023';end if;
  update evidence_internal.purchase_v2_free_attempts set ticket_used_at=clock_timestamp() where id=t.id;
  update evidence_internal.purchase_v2_free_attempts set finished_at=clock_timestamp() where id=a.id;
  return jsonb_build_object('status','REVIEWED_PRIVATE_ONLY','media_public',false,'public_release',false,'production_deployed',false);
