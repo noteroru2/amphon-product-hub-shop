@@ -1,0 +1,77 @@
+// Cloudflare Worker-compatible verification only. No native Sharp import,
+// paid Images/Containers/Hyperdrive, public route, or write-capable method.
+// The protected workflow fully decodes the exact staged bytes; this module
+// independently verifies that exact hash and current deployment before review.
+const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
+const SHA=/^[a-f0-9]{40}$/
+const HASH=/^[a-f0-9]{64}$/
+const ACCOUNT=/^[a-f0-9]{32}$/
+const KEY=/^evidence\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.webp$/
+const ETAG=/^"[^"\r\n]{1,128}"$/
+const MAX=1048576
+const enc=new TextEncoder()
+const deny=()=>{throw Error('V2_FREE_WORKER_DENIED')}
+const hex=bytes=>Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('')
+const hash=async bytes=>hex(await crypto.subtle.digest('SHA-256',typeof bytes==='string'?enc.encode(bytes):bytes))
+async function hmac(key,message){return new Uint8Array(await crypto.subtle.sign('HMAC',await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['sign']),enc.encode(message)))}
+function canon(v){if(Array.isArray(v))return '['+v.map(canon).join(',')+']';if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';return JSON.stringify(v)}
+async function bounded(r,limit){
+ if(!r.ok||!r.body)deny()
+ const n=r.headers.get('content-length')
+ if(n!==null&&(!/^\d+$/.test(n)||Number(n)>limit))deny()
+ const reader=r.body.getReader();const chunks=[];let size=0,timer
+ const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('DENIED')),12000)})
+ try{while(true){const {done,value}=await Promise.race([reader.read(),deadline]);if(done)break;size+=value.byteLength;if(size>limit)deny();chunks.push(value)}}finally{clearTimeout(timer);void reader.cancel().catch(()=>{});reader.releaseLock()}
+ if(n!==null&&!r.headers.get('content-encoding')&&size!==Number(n))deny()
+ const out=new Uint8Array(size);let off=0;for(const x of chunks){out.set(x,off);off+=x.length}return out
+}
+export function createFreeR2Reader({accountId,accessKeyId,secretAccessKey,fetchImpl=fetch,now=()=>new Date()}){
+ if(!ACCOUNT.test(accountId||'')||typeof accessKeyId!=='string'||accessKeyId.length<10||typeof secretAccessKey!=='string'||secretAccessKey.length<20)deny()
+ return async(key,proof)=>{
+  try{
+   if(!KEY.test(key||'')||!ETAG.test(proof?.etag||'')||!Number.isInteger(proof.bytes)||proof.bytes<12||proof.bytes>MAX)deny()
+   const host=accountId+'.r2.cloudflarestorage.com',path='/amphon-evidence-staged-private/'+key.split('/').map(encodeURIComponent).join('/')
+   const stamp=now().toISOString().replace(/[:-]|\.\d{3}/g,''),date=stamp.slice(0,8),scope=date+'/auto/s3/aws4_request',empty=await hash('')
+   const headers={host,'if-match':proof.etag,'x-amz-content-sha256':empty,'x-amz-date':stamp}
+   const names=Object.keys(headers).sort(),signed=names.join(';'),canonical=names.map(k=>k+':'+headers[k]+'\n').join('')
+   const req=['GET',path,'',canonical,signed,empty].join('\n')
+   const signing=await hmac(await hmac(await hmac(await hmac(enc.encode('AWS4'+secretAccessKey),date),'auto'),'s3'),'aws4_request')
+   const signature=hex(await hmac(signing,['AWS4-HMAC-SHA256',stamp,scope,await hash(req)].join('\n')))
+   const r=await fetchImpl('https://'+host+path,{method:'GET',headers:{'if-match':proof.etag,'x-amz-content-sha256':empty,'x-amz-date':stamp,authorization:'AWS4-HMAC-SHA256 Credential='+accessKeyId+'/'+scope+', SignedHeaders='+signed+', Signature='+signature},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)})
+   if(r.status!==200||r.headers.get('etag')!==proof.etag||r.headers.get('content-type')!=='image/webp'||r.headers.get('content-encoding')!==null)deny()
+   const b=await bounded(r,proof.bytes)
+   if(b.byteLength!==proof.bytes)deny()
+   return b
+  }catch{deny()}
+ }
+}
+export function createFreeLiveVersionReader({accountId,apiToken,fetchImpl=fetch}){
+ if(!ACCOUNT.test(accountId||'')||typeof apiToken!=='string'||apiToken.length<20)deny()
+ const url='https://api.cloudflare.com/client/v4/accounts/'+accountId+'/workers/scripts/amphon-co-th-production/deployments?per_page=10'
+ return async()=>{
+  try{const r=await fetchImpl(url,{method:'GET',headers:{authorization:'Bearer '+apiToken},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)})
+   const v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bounded(r,131072)))
+   const ds=v?.result?.deployments
+   if(v?.success!==true||!Array.isArray(ds)||!ds.length||ds.some(d=>!Number.isFinite(Date.parse(d?.created_on))))deny()
+   const d=[...ds].sort((a,b)=>Date.parse(b.created_on)-Date.parse(a.created_on))[0]
+   if(!UUID.test(d.id||'')||d.versions?.length!==1||d.versions[0]?.percentage!==100||!UUID.test(d.versions[0]?.version_id||''))deny()
+   return d.versions[0].version_id
+  }catch{deny()}
+ }
+}
+function valid(stage,p){
+ if(!stage||!p||!UUID.test(stage.stage_id||'')||!KEY.test(stage.key||'')||!ETAG.test(stage.etag||'')||!HASH.test(stage.digest||'')||!SHA.test(stage.target_sha||'')||p.stage_id!==stage.stage_id||p.digest!==stage.digest||p.etag!==stage.etag||p.target_sha!==stage.target_sha||canon(p.snapshot)!==canon(stage)||!UUID.test(p.build_id||'')||!UUID.test(p.version_id||'')||!Number.isInteger(p.bytes)||p.bytes<12||p.bytes>MAX||!Number.isInteger(p.width)||p.width<1||p.width>1400||!Number.isInteger(p.height)||p.height<1||p.width*p.height>25000000)deny()
+}
+export async function verifyFreeWorkerDerivative({loadTrusted,readPrivate,getLiveVersion}){
+ try{
+  // loadTrusted is owner/session-bound private DB transport, never browser input.
+  // It must debit a bounded pilot budget BEFORE returning the first snapshot.
+  const first=await loadTrusted();valid(first.stage,first.proof)
+  if(await getLiveVersion()!==first.proof.version_id)deny()
+  const bytes=await readPrivate(first.stage.key,first.proof)
+  if(!(bytes instanceof Uint8Array)||bytes.byteLength!==first.proof.bytes||await hash(bytes)!==first.stage.digest)deny()
+  const again=await loadTrusted();valid(again.stage,again.proof)
+  if(canon(first)!==canon(again)||await getLiveVersion()!==first.proof.version_id)deny()
+  return {stage:first.stage,bytes,format:'webp',metadata_stripped:true,width:first.proof.width,height:first.proof.height}
+ }catch{deny()}
+}
