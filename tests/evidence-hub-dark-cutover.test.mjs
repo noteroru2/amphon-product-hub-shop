@@ -119,3 +119,22 @@ test('V2 review requires explicit manual activation alongside V1 and private med
  assert.throws(()=>validateBuildEnv({VITE_PURCHASE_V2_REVIEW_ENABLED:'true'}))
  assert.equal(validateBuildEnv({VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PRIVATE_MEDIA_API:APPROVED_ENDPOINT,VITE_EVIDENCE_PUBLISHER_UI_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PUBLISHER_API:APPROVED_PUBLISHER_ENDPOINT,VITE_PURCHASE_V2_REVIEW_ENABLED:'YES_OWNER_ENABLED'}),'YES_OWNER_ENABLED')
 })
+
+import {spawnSync} from 'node:child_process'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+test('accepted production Hub cannot be replaced by a default-dark push or incomplete manual dispatch',()=>{
+ const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
+ const guard=w.slice(w.indexOf('  release_guard:'),w.indexOf('\n  deploy:'))
+ const shell=guard.split('        run: |\n')[1].split('\n').map(line=>line.replace(/^          /,'')).join('\n')
+ const dir=mkdtempSync(join(tmpdir(),'hub-release-guard-'))
+ try{
+  for(const [i,event,v1,v2,expected] of [[0,'push','','','false'],[1,'push','true','true','false'],[2,'workflow_dispatch','false','false',null],[3,'workflow_dispatch','true','false',null],[4,'workflow_dispatch','false','true',null],[5,'workflow_dispatch','true','true','true'],[6,'pull_request','true','true',null]]){
+   const output=join(dir,String(i))
+   const r=spawnSync('bash',['-c',shell],{env:{...process.env,EVENT:event,ENABLE_V1:v1,ENABLE_V2:v2,GITHUB_OUTPUT:output},encoding:'utf8'})
+   if(expected===null)assert.notEqual(r.status,0)
+   else{assert.equal(r.status,0,r.stderr);assert.equal(readFileSync(output,'utf8').trim(),'deploy_allowed='+expected)}
+  }
+ }finally{rmSync(dir,{recursive:true,force:true})}
+})
