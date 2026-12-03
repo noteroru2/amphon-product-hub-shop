@@ -12,50 +12,8 @@ create table evidence_internal.purchase_publication_reviews_v2 (
  reviewed_at timestamptz not null default now(),
  evidence_updated_at timestamptz not null,
  image_storage_path text not null,
- derivative_sha256 text not null check(derivative_sha256 ~ '^[a-f0-9]{64}
- source text not null check(source='OWNER_CHECKED_RECEIPT'),
- goods_received boolean not null check(goods_received),
- payment_confirmed boolean not null check(payment_confirmed),
- not_voided boolean not null check(not_voided),
- visual_privacy_review boolean not null check(visual_privacy_review),
- category text not null check(category='notebook'),
- brand text not null check(brand in ('acer','asus','dell','hp','lenovo','other')),
- province text not null check(province in ('อุบลราชธานี','ขอนแก่น','ชลบุรี','กรุงเทพมหานคร','นครราชสีมา')),
- method text not null check(method in ('STORE','ON_SITE','SHIPPING','CORPORATE_ON_SITE')),
- source_category text not null, source_brand text, source_model text,
- title text not null check(length(title) between 2 and 100),
- specs text not null check(length(specs) between 2 and 180),
- condition text not null default '' check(length(condition)<=120),
- summary text not null check(length(summary) between 2 and 280),
- revoked_at timestamptz,
- check(method<>'STORE' or province='อุบลราชธานี')
-);
-alter table evidence_internal.purchase_publication_reviews_v2 enable row level security;
-revoke all on evidence_internal.purchase_publication_reviews_v2 from public,anon,authenticated,service_role;
--- No broad policy; only a reviewed least-privilege RPC may be added later.
-),
- target_base_sha text not null check(target_base_sha ~ '^[a-f0-9]{40}
- source text not null check(source='OWNER_CHECKED_RECEIPT'),
- goods_received boolean not null check(goods_received),
- payment_confirmed boolean not null check(payment_confirmed),
- not_voided boolean not null check(not_voided),
- visual_privacy_review boolean not null check(visual_privacy_review),
- category text not null check(category='notebook'),
- brand text not null check(brand in ('acer','asus','dell','hp','lenovo','other')),
- province text not null check(province in ('อุบลราชธานี','ขอนแก่น','ชลบุรี','กรุงเทพมหานคร','นครราชสีมา')),
- method text not null check(method in ('STORE','ON_SITE','SHIPPING','CORPORATE_ON_SITE')),
- source_category text not null, source_brand text, source_model text,
- title text not null check(length(title) between 2 and 100),
- specs text not null check(length(specs) between 2 and 180),
- condition text not null default '' check(length(condition)<=120),
- summary text not null check(length(summary) between 2 and 280),
- revoked_at timestamptz,
- check(method<>'STORE' or province='อุบลราชธานี')
-);
-alter table evidence_internal.purchase_publication_reviews_v2 enable row level security;
-revoke all on evidence_internal.purchase_publication_reviews_v2 from public,anon,authenticated,service_role;
--- No broad policy; only a reviewed least-privilege RPC may be added later.
-),
+ derivative_sha256 text not null check(derivative_sha256 ~ '^[a-f0-9]{64}$'),
+ target_base_sha text not null check(target_base_sha ~ '^[a-f0-9]{40}$'),
  target_page_path text not null,
  source text not null check(source='OWNER_CHECKED_RECEIPT'),
  goods_received boolean not null check(goods_received),
