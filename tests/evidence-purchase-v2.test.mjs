@@ -28,3 +28,11 @@ for(const [name,edit] of [
  ['double encoded target',x=>x.targets[0].page_path=encodeURI(encodeURI(x.targets[0].page_path))],
  ['future target review',x=>x.targets[0].reviewed_at='2026-12-03T12:00:00Z']
 ])test('fails closed: '+name,()=>{const x=fixture();edit(x);assert.throws(()=>buildReviewedPurchaseCard(x,now),/PURCHASE_V2_/)})
+
+test('Apple MacBook uses exact brand target; customer shipping province never implies local pickup',()=>{
+ const x=fixture();Object.assign(x.evidence,{brand:'Apple',model:'Macbook Neo'});Object.assign(x.review,{brand:'apple',source_brand:'Apple',source_model:'Macbook Neo',title:'MacBook Neo',province:'จันทบุรี',method:'SHIPPING'});x.targets.push({...x.targets[0],page_path:'/บริการ/รับซื้อ-macbook'})
+ assert.deepEqual(proposeTargets(x.review),['/บริการ/รับซื้อโน๊ตบุ๊ค','/บริการ/รับซื้อ-macbook']);assert.equal(buildReviewedPurchaseCard(x,now).brand,'apple')
+ x.review.brand='lenovo';assert.throws(()=>buildReviewedPurchaseCard(x,now),/SOURCE_BRAND_OR_MODEL_MISMATCH/)
+ x.review.brand='apple';x.evidence.model='iPad';x.review.source_model='iPad';assert.throws(()=>buildReviewedPurchaseCard(x,now),/SOURCE_BRAND_OR_MODEL_MISMATCH/)
+})
+test('known notebook brand cannot be assigned to other or another brand',()=>{const x=fixture();x.review.brand='other';assert.throws(()=>buildReviewedPurchaseCard(x,now),/SOURCE_BRAND_OR_MODEL_MISMATCH/)})

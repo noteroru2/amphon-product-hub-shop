@@ -27,7 +27,7 @@ function validate(input){
  if(input.action==='preview')return
  const f=input.fields
  if(!/^[A-Za-z0-9_-]{43}$/.test(input.ticket||'')||!HASH.test(input.digest||'')||!Array.isArray(input.attestations)||input.attestations.length!==4||input.attestations.some(x=>x!==true)||!f||Object.keys(f).sort().join(',')!==KEYS.slice().sort().join(','))deny()
- if(!['acer','asus','dell','hp','lenovo','other'].includes(f.brand)||!['อุบลราชธานี','ขอนแก่น','ชลบุรี','กรุงเทพมหานคร','นครราชสีมา'].includes(f.province)||!['STORE','ON_SITE','SHIPPING','CORPORATE_ON_SITE'].includes(f.method)||(f.method==='STORE'&&f.province!=='อุบลราชธานี'))deny()
+ if(!['acer','asus','dell','hp','lenovo','apple','other'].includes(f.brand)||!['อุบลราชธานี','ขอนแก่น','ชลบุรี','กรุงเทพมหานคร','นครราชสีมา','จันทบุรี'].includes(f.province)||!['STORE','ON_SITE','SHIPPING','CORPORATE_ON_SITE'].includes(f.method)||(f.method==='STORE'&&f.province!=='อุบลราชธานี'))deny()
  for(const [k,max] of [['title',100],['specs',180],['condition',120],['summary',280]]){
   if(typeof f[k]!=='string'||f[k].trim().length>max||(k!=='condition'&&f[k].trim().length<2)||/[\x00-\x1f\x7f<>{}\[\]\\\x60]|https?:|www\.|@|(?:\+66|0[689])[\d .-]{8,13}|\d{10,}|serial|imei|เลขบัญชี|บัตรประชาชน|เลขเครื่อง|ที่อยู่ลูกค้า/iu.test(f[k]))deny()
  }

@@ -40,6 +40,7 @@ begin
  and r.goods_received and r.payment_confirmed and r.not_voided and r.visual_privacy_review
  and i.approved_for_public and i.storage_path=r.image_storage_path
  and r.source_category=e.category and r.source_brand is not distinct from e.brand and r.source_model is not distinct from e.model
+ and r.brand=(case when lower(btrim(coalesce(e.brand,''))) in ('acer','asus','dell','hp','lenovo','apple','other') then lower(btrim(e.brand)) else 'other' end) and (r.brand<>'apple' or (btrim(coalesce(e.model,'')) ~* '^macbook( |$)' and btrim(r.title) ~* '^(apple +)?macbook( |$)'))
  and o.kind='STAGE' and o.state='DONE' and o.digest=r.derivative_sha256 and o.consent_at=e.approved_at
  and o.key='evidence/'||e.id::text||'/'||i.id::text||'.webp'
  and q.claim_kind='VERIFIED_TRANSACTION' and q.status in ('PENDING_SOURCE_PR','DRAFT_PR_OPEN','RELEASED')
@@ -84,6 +85,7 @@ begin
  where o.id=p_stage and o.kind='STAGE' and o.state='DONE' and o.digest=p_digest
  and q.claim_kind='VERIFIED_TRANSACTION' and q.status in ('PENDING_SOURCE_PR','DRAFT_PR_OPEN','RELEASED')
  and e.kind='purchase' and e.category='notebook' and e.status='APPROVED' and e.transaction_verified and e.transaction_verified_by=actor
+ and p_brand=(case when lower(btrim(coalesce(e.brand,''))) in ('acer','asus','dell','hp','lenovo','apple','other') then lower(btrim(e.brand)) else 'other' end) and (p_brand<>'apple' or (btrim(coalesce(e.model,'')) ~* '^macbook( |$)' and btrim(p_title) ~* '^(apple +)?macbook( |$)'))
  and e.permission_confirmed and e.privacy_reviewed and e.transaction_amount>0 and e.approved_at is not null and e.transaction_verified_at is not null
  and length(trim(e.deal_code))>=3 and length(trim(e.verification_reference))>=4
  and i.approved_for_public and i.storage_path like e.id::text||'/%'

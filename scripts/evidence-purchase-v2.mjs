@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto'
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
 const HASH=/^[a-f0-9]{64}$/
 const PUBLIC_ID=/^[a-f0-9]{32}$/
-const BRANDS=['acer','asus','dell','hp','lenovo','other']
-const PROVINCES=['อุบลราชธานี','ขอนแก่น','ชลบุรี','กรุงเทพมหานคร','นครราชสีมา']
+const BRANDS=['acer','asus','dell','hp','lenovo','apple','other']
+const PROVINCES=['อุบลราชธานี','ขอนแก่น','ชลบุรี','กรุงเทพมหานคร','นครราชสีมา','จันทบุรี']
 const METHODS=['STORE','ON_SITE','SHIPPING','CORPORATE_ON_SITE']
 const MAIN='/บริการ/รับซื้อโน๊ตบุ๊ค'
 const fail=code=>{throw Error('PURCHASE_V2_'+code)}
@@ -21,7 +21,8 @@ const instant=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))
 export function proposeTargets({brand,province,method}){
  if(!BRANDS.includes(brand)||!PROVINCES.includes(province)||!METHODS.includes(method))fail('TAXONOMY')
  const out=[MAIN]
- if(brand!=='other')out.push('/บริการ/รับซื้อ-notebook-'+brand)
+ if(brand==='apple')out.push('/บริการ/รับซื้อ-macbook')
+ else if(brand!=='other')out.push('/บริการ/รับซื้อ-notebook-'+brand)
  // Shipping origin is not evidence of on-site service. Only verified on-site or store location.
  if((method==='ON_SITE'||method==='CORPORATE_ON_SITE'||method==='STORE')&&['อุบลราชธานี','ขอนแก่น'].includes(province))out.push('/รับซื้อ/รับซื้อโน๊ตบุ๊ค-'+province)
  return out
@@ -36,11 +37,15 @@ export function buildReviewedPurchaseCard({evidence:e,image:i,review:r,owner:o,s
  if(r.category!=='notebook'||!BRANDS.includes(r.brand)||!PROVINCES.includes(r.province)||!METHODS.includes(r.method)||r.method==='STORE'&&r.province!=='อุบลราชธานี')fail('TAXONOMY')
  // Confirm the reviewed public taxonomy matches the source evidence, not an AI guess.
  if(r.source_category!==e.category||r.source_brand!==e.brand||r.source_model!==e.model)fail('SOURCE_TAXONOMY_DRIFT')
+ const sourceBrand=String(e.brand??'').trim().toLowerCase()
+ const expectedBrand=BRANDS.includes(sourceBrand)?sourceBrand:'other'
+ if(r.brand!==expectedBrand||r.brand==='apple'&&!/^macbook\b/i.test(String(e.model??'').trim()))fail('SOURCE_BRAND_OR_MODEL_MISMATCH')
  const proposals=proposeTargets(r)
  // Match only exact allowlisted decoded paths or their canonical URI encoding from the registry.
  // Never decode arbitrary input or let an encoded alias duplicate a target.
  const normalized=t.map(x=>x&&proposals.find(p=>x.page_path===p||x.page_path===encodeURI(p)))
  if(t.length<1||t.length>3||normalized.some(p=>!p)||new Set(normalized).size!==t.length||!normalized.includes(MAIN)||t.some(x=>!x||x.site_id!=='amphon'||x.enabled!==true||x.mapping_status!=='VERIFIED'||x.central_deploy_allowed!==false||!instant(x.reviewed_at)||Date.parse(x.reviewed_at)>now.getTime()))fail('UNREVIEWED_TARGET')
  const title=safeText(r.title,100,true),specs=safeText(r.specs,180,true),condition=safeText(r.condition,120),summary=safeText(r.summary,280,true)
+ if(r.brand==='apple'&&!/^(?:apple\s+)?macbook\b/i.test(title))fail('APPLE_TITLE_MISMATCH')
  return {id:r.public_id,category:'notebook',brand:r.brand,month:e.occurred_on.slice(0,7),province:r.province,method:r.method,title,specs,condition,summary,quantity:e.quantity,image:{sha256:r.derivative_sha256,width:d.width,height:d.height},targets:normalized.sort()}
 }
