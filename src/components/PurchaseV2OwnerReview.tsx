@@ -13,8 +13,8 @@ export function PurchaseV2OwnerReview({evidenceId}:{evidenceId:string}){
  useEffect(()=>{const hide=()=>{if(document.hidden)clear()};document.addEventListener('visibilitychange',hide);const sub=supabase?.auth.onAuthStateChange(()=>clear()).data.subscription;return()=>{document.removeEventListener('visibilitychange',hide);sub?.unsubscribe();generation.current++;inflight.current?.abort();if(expiry.current)clearTimeout(expiry.current);if(held.current)URL.revokeObjectURL(held.current)}},[evidenceId])
  async function call(action:string,body:Record<string,unknown>,signal:AbortSignal){
   const session=(await supabase?.auth.getSession())?.data.session
-  if(!session||!uuid.test(evidenceId))throw Error('DENIED')
-  const r=await fetch(endpoint,{method:'POST',headers:{authorization:'Bearer '+session.access_token,'content-type':'application/json'},body:JSON.stringify({action,evidence_id:evidenceId,...body}),cache:'no-store',redirect:'error',signal})
+  if(!session||!uuid.test(evidenceId)||document.hidden)throw Error('DENIED')
+  const r=await fetch(endpoint,{method:'POST',headers:{authorization:'Bearer '+session.access_token,'content-type':'application/json'},body:JSON.stringify({action,evidence_id:evidenceId,...body}),cache:'no-store',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])})
   if(!r.ok)throw Error('DENIED');return r
  }
  async function preview(){
@@ -22,8 +22,12 @@ export function PurchaseV2OwnerReview({evidenceId}:{evidenceId:string}){
   try{
    const r=await call('preview',{},ctrl.signal)
    const sha=r.headers.get('x-amphon-derivative-sha256')||'',receipt=r.headers.get('x-amphon-review-ticket')||''
-   if(!hash.test(sha)||!/^[A-Za-z0-9_-]{32,512}$/.test(receipt)||r.headers.get('content-type')!=='image/webp')throw Error('DENIED')
-   const blob=await r.blob();if(blob.size<12||blob.size>8388608)throw Error('DENIED')
+   if(!hash.test(sha)||!/^[A-Za-z0-9_-]{43}$/.test(receipt)||r.headers.get('content-type')!=='image/webp')throw Error('DENIED')
+   const reader=r.body?.getReader();if(!reader)throw Error('DENIED')
+   const chunks:Uint8Array<ArrayBuffer>[]=[];let size=0
+   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8388608)throw Error('DENIED');chunks.push(new Uint8Array(value))}}finally{void reader.cancel().catch(()=>{});reader.releaseLock()}
+   if(size<12)throw Error('DENIED')
+   const blob=new Blob(chunks,{type:'image/webp'})
    const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('')
    if(actual!==sha)throw Error('DENIED')
    if(g!==generation.current||document.hidden)return
