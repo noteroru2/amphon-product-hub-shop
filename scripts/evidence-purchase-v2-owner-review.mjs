@@ -27,7 +27,7 @@ export function createOwnerReviewHandler({withOwner,loadStage,readPrivateDerivat
   if(request.method!=='POST')return new Response(null,{status:405,headers})
   try{
    const bearer=request.headers.get('authorization')||'';if(!/^Bearer [^\s]+$/.test(bearer))deny()
-   const reader=request.body?.getReader();if(!reader)deny();let size=0;const chunks=[];try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>4096)deny();chunks.push(value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+   const reader=request.body?.getReader();if(!reader)deny();let size=0;const chunks=[];let timer;const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('DENIED')),5000)});try{while(true){const {done,value}=await Promise.race([reader.read(),deadline]);if(done)break;size+=value.length;if(size>4096)deny();chunks.push(value)}}finally{clearTimeout(timer);void reader.cancel().catch(()=>{});reader.releaseLock()}
    const input=JSON.parse(Buffer.concat(chunks).toString('utf8'))
    if(!UUID.test(input?.evidence_id||'')||!['preview','approve'].includes(input.action))deny()
    return await withOwner(bearer,async ctx=>{
@@ -40,7 +40,7 @@ export function createOwnerReviewHandler({withOwner,loadStage,readPrivateDerivat
     }
     if(!/^[A-Za-z0-9_-]{43}$/.test(input.ticket||'')||input.digest!==s.digest||!Array.isArray(input.attestations)||input.attestations.length!==4||input.attestations.some(v=>v!==true)||!input.fields||Object.keys(input.fields).sort().join(',')!==keys.slice().sort().join(',')||keys.some(k=>typeof input.fields[k]!=='string'))deny()
     // Atomic one-use ticket consumption, bound to exact owner/session/snapshot.
-    const t=await tickets.consume(digestTicket(input.ticket))
+    const t=await tickets.consume(digestTicket(input.ticket),ctx.ownerId,ctx.sessionId)
     if(!t||t.expires<=now()||t.ownerId!==ctx.ownerId||t.sessionId!==ctx.sessionId||!isDeepStrictEqual(t.snapshot,s))deny()
     // Must atomically record with exact snapshot revision and validate using
     // createPurchaseV2Adapter before committing; rollback on any mismatch.
