@@ -1,0 +1,59 @@
+name: Evidence V2 Sharp proof (MANUAL / NO DEPLOY)
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: One existing approved purchase receipt UUID
+        required: true
+        type: string
+      build_id:
+        description: Approved Cloudflare provider build UUID
+        required: true
+        type: string
+      version_id:
+        description: Exact live Worker version UUID
+        required: true
+        type: string
+      owner_confirm:
+        description: Type YES_OWNER_ENABLED
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: evidence-v2-free-proof
+  cancel-in-progress: false
+jobs:
+  proof:
+    if: github.repository == 'noteroru2/amphon-product-hub-shop' && github.ref == 'refs/heads/main' && github.actor == 'noteroru2' && github.event_name == 'workflow_dispatch' && inputs.owner_confirm == 'YES_OWNER_ENABLED'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: seo-production-evidence-protected
+    steps:
+      - name: Check protected owner approval
+        env:
+          ENABLED: ${{ secrets.EVIDENCE_DRAFT_PR_ENVIRONMENT_APPROVED }}
+        run: test "$ENABLED" = "YES_OWNER_ENABLED"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Verify exact staged derivative with Sharp (one file only)
+        env:
+          REQUEST_ID: ${{ inputs.request_id }}
+          BUILD_ID: ${{ inputs.build_id }}
+          VERSION_ID: ${{ inputs.version_id }}
+          WORKER_TAG: '9a62732f43ef463d9a4f0c1f78cd56cd'
+          EVIDENCE_FREE_PROOF_ENABLED: ${{ secrets.EVIDENCE_DRAFT_PR_ENVIRONMENT_APPROVED }}
+          AMPHON_SEO_SUPABASE_URL: ${{ secrets.AMPHON_SEO_SUPABASE_URL }}
+          AMPHON_SEO_SERVICE_ROLE_KEY: ${{ secrets.AMPHON_EVIDENCE_SUPABASE_SECRET_KEY }}
+          AMPHON_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.AMPHON_CLOUDFLARE_ACCOUNT_ID }}
+          AMPHON_CLOUDFLARE_API_TOKEN: ${{ secrets.AMPHON_V2_CLOUDFLARE_PROOF_READ_API_TOKEN }}
+          AMPHON_R2_ACCESS_KEY_ID: ${{ secrets.AMPHON_V2_R2_READ_ACCESS_KEY_ID }}
+          AMPHON_R2_SECRET_ACCESS_KEY: ${{ secrets.AMPHON_V2_R2_READ_SECRET_ACCESS_KEY }}
+        run: |
+          test -n "$AMPHON_CLOUDFLARE_API_TOKEN" && test -n "$AMPHON_R2_ACCESS_KEY_ID" && test -n "$AMPHON_R2_SECRET_ACCESS_KEY" || { echo 'V2 dedicated read-only credentials missing'; exit 1; }
+          node scripts/evidence-purchase-v2-free-proof.mjs
