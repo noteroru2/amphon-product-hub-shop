@@ -8,6 +8,7 @@ on:
       - 'release-candidates/purchase_publication_reviews_v2.sql'
       - 'release-candidates/purchase_publication_adapter_v2.sql'
       - 'release-candidates/purchase_publication_preview_v2.sql'
+      - 'release-candidates/purchase_publication_runtime_v2.sql'
       - 'src/components/PurchaseV2OwnerReview.tsx'
       - 'src/components/TradeEvidenceCenter.tsx'
       - 'tests/fixtures/purchase_publication_adapter_v2_lab.sql'
@@ -25,7 +26,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci
-      - run: node --test tests/evidence-purchase-v2.test.mjs tests/evidence-purchase-v2-media.test.mjs tests/evidence-purchase-v2-adapter.test.mjs tests/evidence-purchase-v2-owner-service.test.mjs
+      - run: node --test tests/evidence-purchase-v2.test.mjs tests/evidence-purchase-v2-media.test.mjs tests/evidence-purchase-v2-adapter.test.mjs tests/evidence-purchase-v2-owner-service.test.mjs tests/evidence-purchase-v2-runtime.test.mjs
   postgres-adapter-lab:
     runs-on: ubuntu-latest
     timeout-minutes: 10
