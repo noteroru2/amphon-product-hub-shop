@@ -7,6 +7,9 @@ on:
       - 'workers/evidence-publisher/purchase-v2-public-image-policy.mjs'
       - 'release-candidates/purchase_publication_reviews_v2.sql'
       - 'release-candidates/purchase_publication_adapter_v2.sql'
+      - 'release-candidates/purchase_publication_preview_v2.sql'
+      - 'src/components/PurchaseV2OwnerReview.tsx'
+      - 'src/components/TradeEvidenceCenter.tsx'
       - 'tests/fixtures/purchase_publication_adapter_v2_lab.sql'
       - '.github/workflows/real-purchase-v2-qa.yml'
 permissions:
