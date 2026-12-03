@@ -52,3 +52,14 @@ test('worker fails closed without exact enable or capability; never needs servic
  const env={EVIDENCE_V2_FREE_ENABLED:'YES_OWNER_ENABLED',SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_synthetic',EVIDENCE_V2_CAPABILITY:'a'.repeat(64),CLOUDFLARE_ACCOUNT_ID:'b'.repeat(32),R2_READ_ACCESS_KEY_ID:'synthetic-read-key',R2_READ_SECRET_ACCESS_KEY:'synthetic-secret-123456789',CLOUDFLARE_READ_API_TOKEN:'synthetic-cf-read-token'}
  assert.throws(()=>createFreeReviewWorker({...env,EVIDENCE_V2_CAPABILITY:''},fetchImpl));assert.throws(()=>createFreeReviewWorker({...env,SUPABASE_SERVICE_ROLE_KEY:'secret'},fetchImpl));assert.equal(calls,0)
 })
+
+test('live transport failures expose only fixed coarse diagnostics and never upstream data',async()=>{
+ const env={EVIDENCE_V2_FREE_ENABLED:'YES_OWNER_ENABLED',SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_synthetic',EVIDENCE_V2_CAPABILITY:'a'.repeat(64),CLOUDFLARE_ACCOUNT_ID:'b'.repeat(32),R2_READ_ACCESS_KEY_ID:'synthetic-read-key',R2_READ_SECRET_ACCESS_KEY:'synthetic-secret-123456789',CLOUDFLARE_READ_API_TOKEN:'synthetic-cf-read-token'}
+ for(const [diagnostic,upstream] of [['RPC_TRANSPORT',()=>{throw Error('private credential not for output')}],['RPC_REJECTED',()=>new Response('private upstream body',{status:403})],['RPC_INVALID_RESPONSE',()=>new Response('private invalid body',{status:200})]]){
+  let calls=0
+  const worker=createFreeReviewWorker(env,async(input,init)=>{calls++;assert.equal(input,'https://synthetic.supabase.co/rest/v1/rpc/evidence_v2_free_review');assert.equal(init.method,'POST');return upstream()})
+  const r=await worker(new Request(url,{method:'POST',headers:{origin,authorization:jwt,'content-type':'application/json'},body:JSON.stringify({action:'preview',evidence_id:e})}))
+  assert.equal(r.status,403);assert.equal(calls,1);assert.match(r.headers.get('cache-control'),/no-store/);assert.deepEqual(await r.json(),{error:'V2_REVIEW_UNAVAILABLE',diagnostic})
+ }
+ const f=fixture({denyStart:true});const r=await f.send({action:'preview',evidence_id:e});assert.deepEqual(await r.json(),{error:'V2_REVIEW_UNAVAILABLE',diagnostic:'RPC_REJECTED'});assert.equal(f.reads(),0)
+})

@@ -37,11 +37,20 @@ export function createFreeOwnerReviewHandler({enabled=false,rpc,readPrivate,getL
   if(enabled!==true||request.headers.get('origin')!==ORIGIN||new URL(request.url).pathname!=='/api/v2/owner-review'||new URL(request.url).search)return new Response(null,{status:404,headers:{'cache-control':'no-store'}})
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, content-type'}})
   if(request.method!=='POST')return new Response(null,{status:405,headers})
+  let diagnostic='REQUEST_REJECTED'
   try{
    const jwt=request.headers.get('authorization')||''
    if(jwt.length>12000||!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(jwt)||!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))deny()
    const input=await readJSON(request,4096);validate(input)
-   const call=(action,value)=>rpc(jwt,input.evidence_id,action,value)
+   diagnostic='VERIFICATION_REJECTED'
+   const call=async(action,value)=>{
+    try{return await rpc(jwt,input.evidence_id,action,value)}
+    catch(e){
+     // Only fixed, coarse transport codes: never upstream error bodies, JWT, capability, keys or record data.
+     diagnostic=['RPC_TRANSPORT','RPC_REJECTED','RPC_INVALID_RESPONSE'].includes(e?.message)?e.message:'RPC_REJECTED'
+     throw Error('DENIED')
+    }
+   }
    let attempt
    const verified=await verifyFreeWorkerDerivative({readPrivate,getLiveVersion,loadTrusted:async()=>{
     const r=await call(attempt?'RECHECK':'START',attempt?{attempt_id:attempt}:{})
@@ -59,16 +68,18 @@ export function createFreeOwnerReviewHandler({enabled=false,rpc,readPrivate,getL
    const result=await call('APPROVE',{attempt_id:attempt,ticket_hash:await hash(input.ticket),digest:input.digest,fields:input.fields,attestations:input.attestations})
    if(result?.status!=='REVIEWED_PRIVATE_ONLY'||result.media_public!==false||result.public_release!==false||result.production_deployed!==false)deny()
    return response({status:'REVIEWED_PRIVATE_ONLY',media_public:false,public_release:false,production_deployed:false})
-  }catch{return response({error:'V2_REVIEW_UNAVAILABLE'},403)}
+  }catch{return response({error:'V2_REVIEW_UNAVAILABLE',diagnostic},403)}
  }
 }
 export function createFreeReviewWorker(env,fetchImpl=fetch){
  if(env?.EVIDENCE_V2_FREE_ENABLED!=='YES_OWNER_ENABLED')return async()=>new Response(null,{status:404})
  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(env.SUPABASE_URL||'')||!/^sb_publishable_/.test(env.SUPABASE_PUBLISHABLE_KEY||'')||!HASH.test(env.EVIDENCE_V2_CAPABILITY||'')||env.SUPABASE_SERVICE_ROLE_KEY||env.SUPABASE_SECRET_KEY)deny()
  const rpc=async(jwt,id,action,input)=>{
-  const r=await fetchImpl(new URL('/rest/v1/rpc/evidence_v2_free_review',env.SUPABASE_URL),{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,authorization:jwt,'content-type':'application/json'},body:JSON.stringify({p_action:action,p_evidence:id,p_capability:env.EVIDENCE_V2_CAPABILITY,p_input:input}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)})
-  if(!r.ok){void r.body?.cancel().catch(()=>{});deny()}
-  return readJSON(r,65536)
+  let r
+  try{r=await fetchImpl(new URL('/rest/v1/rpc/evidence_v2_free_review',env.SUPABASE_URL).href,{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,authorization:jwt,'content-type':'application/json'},body:JSON.stringify({p_action:action,p_evidence:id,p_capability:env.EVIDENCE_V2_CAPABILITY,p_input:input}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)})}
+  catch{throw Error('RPC_TRANSPORT')}
+  if(!r.ok){void r.body?.cancel().catch(()=>{});throw Error('RPC_REJECTED')}
+  try{return await readJSON(r,65536)}catch{throw Error('RPC_INVALID_RESPONSE')}
  }
  return createFreeOwnerReviewHandler({enabled:true,rpc,readPrivate:createFreeR2Reader({accountId:env.CLOUDFLARE_ACCOUNT_ID,accessKeyId:env.R2_READ_ACCESS_KEY_ID,secretAccessKey:env.R2_READ_SECRET_ACCESS_KEY,fetchImpl}),getLiveVersion:createFreeLiveVersionReader({accountId:env.CLOUDFLARE_ACCOUNT_ID,apiToken:env.CLOUDFLARE_READ_API_TOKEN,fetchImpl})})
 }
