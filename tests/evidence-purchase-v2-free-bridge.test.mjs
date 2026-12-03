@@ -63,3 +63,20 @@ test('live transport failures expose only fixed coarse diagnostics and never ups
  }
  const f=fixture({denyStart:true});const r=await f.send({action:'preview',evidence_id:e});assert.deepEqual(await r.json(),{error:'V2_REVIEW_UNAVAILABLE',diagnostic:'RPC_REJECTED'});assert.equal(f.reads(),0)
 })
+
+test('authorized verification diagnostics distinguish drift, auth and precondition without returning upstream data',async()=>{
+ for(const [opts,diagnostic] of [[{live:b},'LIVE_VERSION_MISMATCH'],[{badBytes:true},'R2_BYTES_MISMATCH'],[{editAfter:true},'SNAPSHOT_CHANGED']]){
+  const f=fixture(opts),r=await f.send({action:'preview',evidence_id:e});assert.equal(r.status,403);assert.deepEqual(await r.json(),{error:'V2_REVIEW_UNAVAILABLE',diagnostic});assert.ok(!f.calls.includes('ISSUE'))
+ }
+ const env={EVIDENCE_V2_FREE_ENABLED:'YES_OWNER_ENABLED',SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_synthetic',EVIDENCE_V2_CAPABILITY:'a'.repeat(64),CLOUDFLARE_ACCOUNT_ID:'b'.repeat(32),R2_READ_ACCESS_KEY_ID:'synthetic-read-key',R2_READ_SECRET_ACCESS_KEY:'synthetic-secret-123456789',CLOUDFLARE_READ_API_TOKEN:'synthetic-cf-read-token'}
+ for(const [source,status,diagnostic] of [['live',403,'LIVE_API_AUTH'],['live',500,'LIVE_API_RESPONSE'],['r2',403,'R2_AUTH'],['r2',412,'R2_PRECONDITION'],['r2',500,'R2_RESPONSE']]){
+  let reads=0
+  const worker=createFreeReviewWorker(env,async(input,init)=>{
+   if(input.includes('/rest/v1/rpc/')){assert.equal(JSON.parse(init.body).p_action,'START');return Response.json({stage,proof,attempt_id:a})}
+   if(input.includes('api.cloudflare.com'))return source==='live'?new Response('private upstream',{status}):Response.json({success:true,result:{deployments:[{id:a,created_on:'2026-12-03T00:00:00Z',versions:[{version_id:v,percentage:100}]}]}})
+   reads++;assert.equal(source,'r2');return new Response('private upstream',{status})
+  })
+  const r=await worker(new Request(url,{method:'POST',headers:{origin,authorization:jwt,'content-type':'application/json'},body:JSON.stringify({action:'preview',evidence_id:e})}))
+  assert.equal(r.status,403);assert.deepEqual(await r.json(),{error:'V2_REVIEW_UNAVAILABLE',diagnostic});assert.equal(reads,source==='live'?0:1)
+ }
+})
