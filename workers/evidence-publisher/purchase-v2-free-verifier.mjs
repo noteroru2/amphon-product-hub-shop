@@ -11,7 +11,7 @@ const ETAG=/^"[^"\r\n]{1,128}"$/
 const MAX=1048576
 const enc=new TextEncoder()
 const deny=(code)=>{throw Error('V2_FREE_WORKER_DENIED'+(code?':'+code:''))}
-const safeCodes=new Set(["PROOF_INVALID","LIVE_API_TRANSPORT","LIVE_API_AUTH","LIVE_API_RESPONSE","LIVE_VERSION_MISMATCH","R2_TRANSPORT","R2_AUTH","R2_PRECONDITION","R2_RESPONSE","R2_BYTES_MISMATCH","R2_SIGNING","R2_HTTP_400","R2_HTTP_404","R2_HTTP_429","R2_ETAG","R2_MIME","R2_ENCODING","R2_BODY","SNAPSHOT_CHANGED"])
+const safeCodes=new Set(["PROOF_INVALID","LIVE_API_TRANSPORT","LIVE_API_AUTH","LIVE_API_RESPONSE","LIVE_VERSION_MISMATCH","R2_TRANSPORT","R2_AUTH","R2_PRECONDITION","R2_RESPONSE","R2_BYTES_MISMATCH","R2_SIGNING","R2_HTTP_400","R2_HTTP_404","R2_HTTP_429","R2_ETAG","R2_MIME","R2_ENCODING","R2_BODY","R2_CREDENTIAL_FORMAT","R2_S3_INVALID_ACCESS_KEY","R2_S3_INVALID_AUTH_HEADER","R2_S3_SIGNATURE_MISMATCH","R2_S3_INVALID_ARGUMENT","R2_S3_INVALID_REQUEST","R2_S3_INVALID_BUCKET","R2_S3_INVALID_OBJECT","R2_S3_DIGEST","R2_S3_UNSUPPORTED","R2_S3_REQUEST_TIME","R2_S3_ACCESS_DENIED","R2_S3_CLIENT_DISCONNECT","R2_S3_INCOMPLETE_BODY","R2_S3_NON_XML_400","SNAPSHOT_CHANGED"])
 export function freeVerificationDiagnostic(error){
  const code=typeof error?.message==='string'&&error.message.startsWith('V2_FREE_WORKER_DENIED:')?error.message.slice('V2_FREE_WORKER_DENIED:'.length):''
  return safeCodes.has(code)?code:null
@@ -20,8 +20,8 @@ const hex=bytes=>Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'
 const hash=async bytes=>hex(await crypto.subtle.digest('SHA-256',typeof bytes==='string'?enc.encode(bytes):bytes))
 async function hmac(key,message){return new Uint8Array(await crypto.subtle.sign('HMAC',await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['sign']),enc.encode(message)))}
 function canon(v){if(Array.isArray(v))return '['+v.map(canon).join(',')+']';if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';return JSON.stringify(v)}
-async function bounded(r,limit){
- if(!r.ok||!r.body)deny()
+async function bounded(r,limit,allowError=false){
+ if((!r.ok&&!allowError)||!r.body)deny()
  const n=r.headers.get('content-length')
  if(n!==null&&(!/^\d+$/.test(n)||Number(n)>limit))deny()
  const reader=r.body.getReader();const chunks=[];let size=0,timer
@@ -30,11 +30,31 @@ async function bounded(r,limit){
  if(n!==null&&!r.headers.get('content-encoding')&&size!==Number(n))deny()
  const out=new Uint8Array(size);let off=0;for(const x of chunks){out.set(x,off);off+=x.length}return out
 }
+// R2 returns S3 errors as XML. Map only known codes/known message categories.
+// Never return or log raw XML, credentials, headers, URL, signature or object key.
+async function r2BadRequestDiagnostic(r){
+ try{
+  const xml=new TextDecoder('utf-8',{fatal:true}).decode(await bounded(r,8192,true))
+  if(!/<Error(?:\s[^>]*)?>[\s\S]*<\/Error\s*>/i.test(xml))return 'R2_S3_NON_XML_400'
+  const code=xml.match(/<Code>\s*([A-Za-z0-9]+)\s*<\/Code>/)?.[1]
+  const msg=xml.match(/<Message>([\s\S]{0,2048}?)<\/Message>/)?.[1]||''
+  const map={InvalidAccessKeyId:'R2_S3_INVALID_ACCESS_KEY',AuthorizationHeaderMalformed:'R2_S3_INVALID_AUTH_HEADER',InvalidAuthorization:'R2_S3_INVALID_AUTH_HEADER',SignatureDoesNotMatch:'R2_S3_SIGNATURE_MISMATCH',InvalidBucketName:'R2_S3_INVALID_BUCKET',InvalidObjectName:'R2_S3_INVALID_OBJECT',InvalidDigest:'R2_S3_DIGEST',BadDigest:'R2_S3_DIGEST',XAmzContentSHA256Mismatch:'R2_S3_DIGEST',NotImplemented:'R2_S3_UNSUPPORTED',UnsupportedOperation:'R2_S3_UNSUPPORTED',RequestTimeTooSkewed:'R2_S3_REQUEST_TIME',RequestExpired:'R2_S3_REQUEST_TIME',ExpiredRequest:'R2_S3_REQUEST_TIME',AccessDenied:'R2_S3_ACCESS_DENIED',Unauthorized:'R2_S3_ACCESS_DENIED',ClientDisconnect:'R2_S3_CLIENT_DISCONNECT',IncompleteBody:'R2_S3_INCOMPLETE_BODY'}
+  if(Object.hasOwn(map,code))return map[code]
+  if(code==='InvalidArgument'||code==='InvalidRequest'){
+   if(/access[ -]?key(?:[ -]?id)?|credential.{0,40}(?:invalid|malformed|length|format)/i.test(msg))return 'R2_S3_INVALID_ACCESS_KEY'
+   if(/authorization|signedheaders|signed headers|credential scope/i.test(msg))return 'R2_S3_INVALID_AUTH_HEADER'
+   if(/not supported|unsupported|not implemented/i.test(msg))return 'R2_S3_UNSUPPORTED'
+   return code==='InvalidArgument'?'R2_S3_INVALID_ARGUMENT':'R2_S3_INVALID_REQUEST'
+  }
+  return 'R2_HTTP_400'
+ }catch{return 'R2_HTTP_400'}
+}
 export function createFreeR2Reader({accountId,accessKeyId,secretAccessKey,fetchImpl=fetch,now=()=>new Date()}){
  if(!ACCOUNT.test(accountId||'')||typeof accessKeyId!=='string'||accessKeyId.length<10||typeof secretAccessKey!=='string'||secretAccessKey.length<20)deny()
  return async(key,proof)=>{
   let failure='R2_SIGNING'
   try{
+   if(/[\s,=\/]/.test(accessKeyId)||/\s/.test(secretAccessKey)){failure='R2_CREDENTIAL_FORMAT';deny()}
    if(!KEY.test(key||'')||!ETAG.test(proof?.etag||'')||!Number.isInteger(proof.bytes)||proof.bytes<12||proof.bytes>MAX)deny()
    const host=accountId+'.r2.cloudflarestorage.com',path='/amphon-evidence-staged-private/'+key.split('/').map(encodeURIComponent).join('/')
    const stamp=now().toISOString().replace(/[:-]|\.\d{3}/g,''),date=stamp.slice(0,8),scope=date+'/auto/s3/aws4_request',empty=await hash('')
@@ -49,6 +69,7 @@ export function createFreeR2Reader({accountId,accessKeyId,secretAccessKey,fetchI
    // coding means no transformation; all other codings remain denied.
    failure=r.status===401||r.status===403?'R2_AUTH':r.status===412?'R2_PRECONDITION':r.status===400?'R2_HTTP_400':r.status===404?'R2_HTTP_404':r.status===429?'R2_HTTP_429':'R2_RESPONSE'
    const reject=(code)=>{failure=code;void r.body?.cancel().catch(()=>{});deny()}
+   if(r.status===400){failure=await r2BadRequestDiagnostic(r);deny()}
    if(r.status!==200)reject(failure)
    if(r.headers.get('etag')!==proof.etag)reject('R2_ETAG')
    if(r.headers.get('content-type')!=='image/webp')reject('R2_MIME')
