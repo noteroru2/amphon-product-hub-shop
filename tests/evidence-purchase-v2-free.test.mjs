@@ -43,6 +43,6 @@ test('R2 requests identity representation, accepts only exact identity bytes and
   [{etag:'"changed"'},200,'R2_ETAG'],[{'content-type':'application/octet-stream'},200,'R2_MIME'],
   [{'content-encoding':'gzip'},200,'R2_ENCODING'],[{'content-encoding':'br'},200,'R2_ENCODING'],
   [{'content-length':String(bytes.length+1)},200,'R2_BODY']
- ])await assert.rejects(make(headers,status)(key,proof),new RegExp('^V2_FREE_WORKER_DENIED:'+code+'$'))
+ ])await assert.rejects(make(headers,status)(key,proof),{message:'V2_FREE_WORKER_DENIED:'+code})
  await assert.rejects(make({},200,bytes.subarray(0,bytes.length-1))(key,proof),/V2_FREE_WORKER_DENIED:R2_BODY/)
 })
