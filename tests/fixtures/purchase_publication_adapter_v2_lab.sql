@@ -167,5 +167,60 @@ begin
  exception when sqlstate '22023' then null;end;
  update public.trade_evidence set permission_confirmed=true;
 end $$;
+
+-- Free Owner bridge: synthetic capability only, no actual secrets or JWTs.
+\ir ../../release-candidates/purchase_publication_free_bridge_v2.sql
+do $$
+begin
+ if has_function_privilege('anon','public.evidence_v2_free_review(text,uuid,text,jsonb)','execute') or has_function_privilege('service_role','public.evidence_v2_free_review(text,uuid,text,jsonb)','execute') or has_table_privilege('authenticated','evidence_internal.purchase_v2_free_policy','select') or has_table_privilege('authenticated','evidence_internal.purchase_v2_free_attempts','insert') or has_function_privilege('authenticated','evidence_internal.load_purchase_v2_free_bundle(uuid)','execute') then raise exception 'FREE_BRIDGE_GRANT_LEAK';end if;
+end $$;
+set local role authenticated;
+do $$
+begin
+ begin perform public.evidence_v2_free_review('START','11111111-1111-4111-8111-111111111111',repeat('a',64),'{}');raise exception 'DISABLED_BRIDGE_ACCEPTED';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
+update evidence_internal.purchase_v2_free_policy set enabled=true,capability_hash=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex');
+set local role authenticated;
+do $$
+declare e uuid:='11111111-1111-4111-8111-111111111111'; cap text:=repeat('a',64); p jsonb; a jsonb; req jsonb; r jsonb; ticket text:=repeat('f',64);
+begin
+ begin perform public.evidence_v2_free_review('START',e,repeat('b',64),'{}');raise exception 'WRONG_CAP_ACCEPTED';exception when insufficient_privilege then null;end;
+ p:=public.evidence_v2_free_review('START',e,cap,'{}');
+ r:=public.evidence_v2_free_review('RECHECK',e,cap,jsonb_build_object('attempt_id',p->>'attempt_id'));
+ if p is distinct from r then raise exception 'RECHECK_DRIFT';end if;
+ r:=public.evidence_v2_free_review('ISSUE',e,cap,jsonb_build_object('attempt_id',p->>'attempt_id','ticket_hash',ticket));
+ if r->>'status'<>'PREVIEW_PRIVATE_ONLY' then raise exception 'PREVIEW_RECEIPT';end if;
+ begin perform public.evidence_v2_free_review('RECHECK',e,cap,jsonb_build_object('attempt_id',p->>'attempt_id'));raise exception 'FINISHED_ATTEMPT_ACCEPTED';exception when sqlstate '22023' then null;end;
+ a:=public.evidence_v2_free_review('START',e,cap,'{}');
+ req:=jsonb_build_object('attempt_id',a->>'attempt_id','ticket_hash',ticket,'digest',repeat('b',64),'fields',jsonb_build_object('brand','lenovo','province','อุบลราชธานี','method','STORE','title','Lenovo IdeaPad','specs','RAM 8GB','condition','','summary','ตรวจรับสินค้าแล้ว'),'attestations','[true,true,true,true]'::jsonb);
+ perform set_config('lab.session','88888888-8888-4888-8888-888888888888',true);
+ begin perform public.evidence_v2_free_review('APPROVE',e,cap,req);raise exception 'CROSS_SESSION_FREE_ACCEPTED';exception when sqlstate '22023' then null;end;
+ perform set_config('lab.session','77777777-7777-4777-8777-777777777777',true);
+ begin perform public.evidence_v2_free_review('APPROVE',e,cap,jsonb_set(req,'{fields,summary}','"0812345678"'));raise exception 'PRIVATE_TEXT_ACCEPTED';exception when sqlstate '22023' then null;end;
+ r:=public.evidence_v2_free_review('APPROVE',e,cap,req);
+ if r->>'status'<>'REVIEWED_PRIVATE_ONLY' or r->>'public_release'<>'false' or r->>'media_public'<>'false' then raise exception 'REVIEW_RECEIPT';end if;
+ a:=public.evidence_v2_free_review('START',e,cap,'{}');
+ begin perform public.evidence_v2_free_review('APPROVE',e,cap,jsonb_set(req,'{attempt_id}',to_jsonb(a->>'attempt_id')));raise exception 'FREE_TICKET_REPLAY_ACCEPTED';exception when sqlstate '22023' then null;end;
+end $$;
+reset role;
+do $$
+begin
+ if (select used_total from evidence_internal.purchase_v2_free_policy where id)<>3 or (select used_today from evidence_internal.purchase_v2_free_policy where id)<>3 or (select count(*) from evidence_internal.purchase_publication_reviews_v2 where revoked_at is null)<>1 then raise exception 'FREE_BUDGET_OR_REVIEW_COUNT';end if;
+end $$;
+update evidence_internal.purchase_v2_free_policy set used_today=20;
+set local role authenticated;
+do $$
+begin
+ begin perform public.evidence_v2_free_review('START','11111111-1111-4111-8111-111111111111',repeat('a',64),'{}');raise exception 'DAILY_CAP_BYPASSED';exception when sqlstate '22023' then null;end;
+end $$;
+reset role;
+update evidence_internal.purchase_v2_free_policy set used_today=0,used_total=100;
+set local role authenticated;
+do $$
+begin
+ begin perform public.evidence_v2_free_review('START','11111111-1111-4111-8111-111111111111',repeat('a',64),'{}');raise exception 'LIFETIME_CAP_BYPASSED';exception when sqlstate '22023' then null;end;
+end $$;
+reset role;
 rollback;
 \echo V2_PRIVATE_ADAPTER_LAB_PASS
