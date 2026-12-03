@@ -30,3 +30,19 @@ test('Worker validates full hash and exact proof without importing Sharp',async(
 test('Worker rejects missing proof, over-budget image, changed digest, revision, deployment and bytes',async()=>{for(const opts of [{edit:s=>s.proof=null},{edit:s=>s.proof.bytes=1048577},{edit:s=>s.proof.digest='f'.repeat(64)},{after:s=>s.stage.revision=['changed']},{read:()=>Buffer.alloc(bytes.length)},{live:()=>q}])await assert.rejects(workerFixture(opts).run(),/V2_FREE_WORKER_DENIED/)})
 test('R2 reader uses conditional signed GET and rejects response mismatch',async()=>{const make=changed=>createFreeR2Reader({accountId:account,accessKeyId:'synthetic-read-access',secretAccessKey:'synthetic-read-secret-000000',fetchImpl:async(url,opts)=>{assert.equal(url,'https://'+account+'.r2.cloudflarestorage.com/amphon-evidence-staged-private/'+key);assert.equal(opts.method,'GET');assert.equal(opts.headers['if-match'],etag);assert.match(opts.headers.authorization,/SignedHeaders=host;if-match;x-amz-content-sha256;x-amz-date/);return new Response(bytes,{headers:{'content-type':'image/webp',etag:changed?'"changed"':etag,'content-length':String(bytes.length)}})}});assert.deepEqual(await make(false)(key,proof),new Uint8Array(bytes));await assert.rejects(make(true)(key,proof));await assert.rejects(make(false)(key,{...proof,bytes:1048577}));await assert.rejects(make(false)(key,{...proof,bytes:bytes.length-1}));await assert.rejects(make(false)(key,{...proof,bytes:bytes.length+1}))})
 test('live Worker verification refuses split traffic',async()=>{const make=versions=>createFreeLiveVersionReader({accountId:account,apiToken:'synthetic-cloudflare-token',fetchImpl:async()=>Response.json({success:true,result:{deployments:[{id:q,created_on:t,versions}]}})});assert.equal(await make([{version_id:v,percentage:100}])(),v);await assert.rejects(make([{version_id:v,percentage:90},{version_id:q,percentage:10}])())})
+
+test('R2 requests identity representation, accepts only exact identity bytes and gives safe fixed failure codes',async()=>{
+ const make=(headers={},status=200,body=bytes)=>createFreeR2Reader({accountId:account,accessKeyId:'synthetic-read-access',secretAccessKey:'synthetic-read-secret-000000',fetchImpl:async(url,opts)=>{
+  assert.equal(opts.headers['accept-encoding'],'identity');assert.equal(opts.headers['if-match'],etag)
+  assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store')
+  return new Response(body,{status,headers:{'content-type':'image/webp',etag,'content-length':String(bytes.length),...headers}})
+ }})
+ assert.deepEqual(await make({'content-encoding':'identity'})(key,proof),new Uint8Array(bytes))
+ for(const [headers,status,code] of [
+  [{},400,'R2_HTTP_400'],[{},404,'R2_HTTP_404'],[{},429,'R2_HTTP_429'],
+  [{etag:'"changed"'},200,'R2_ETAG'],[{'content-type':'application/octet-stream'},200,'R2_MIME'],
+  [{'content-encoding':'gzip'},200,'R2_ENCODING'],[{'content-encoding':'br'},200,'R2_ENCODING'],
+  [{'content-length':String(bytes.length+1)},200,'R2_BODY']
+ ])await assert.rejects(make(headers,status)(key,proof),{message:'V2_FREE_WORKER_DENIED:'+code})
+ await assert.rejects(make({},200,bytes.subarray(0,bytes.length-1))(key,proof),/V2_FREE_WORKER_DENIED:R2_BODY/)
+})
