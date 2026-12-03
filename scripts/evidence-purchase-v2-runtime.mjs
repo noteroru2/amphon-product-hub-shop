@@ -98,10 +98,11 @@ export function createPrivateR2Reader({accountId,accessKeyId,secretAccessKey,fet
 // Source proof: exact successful provider build -> explicit Version ID in build
 // logs -> latest single live version at 100%. Never infer from branch alone.
 // A new release requires a new independently reviewed build ID.
-export function createLiveSourceVerifier({accountId,apiToken,buildId,workerTag,fetchImpl=fetch}){
+export function createLiveSourceVerifier({accountId,apiToken,buildId,workerTag,expectedVersion,fetchImpl=fetch}){
  if(!ACCOUNT.test(accountId||'')||!ACCOUNT.test(workerTag||'')||!UUID.test(buildId||'')||typeof apiToken!=='string'||apiToken.length<20)deny()
  const root='https://api.cloudflare.com/client/v4/accounts/'+accountId
  const worker='amphon-co-th-production',branch='release/cloudflare-unified-astro7-20261118'
+ if(expectedVersion!==undefined&&!UUID.test(expectedVersion))deny()
  let proof
  async function get(path,limit=2097152){const r=await json(await fetchImpl(root+path,{method:'GET',headers:{authorization:'Bearer '+apiToken},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)}),limit);if(r?.success!==true||!r.result)deny();return r.result}
  async function buildProof(){
@@ -118,7 +119,7 @@ export function createLiveSourceVerifier({accountId,apiToken,buildId,workerTag,f
     if(v&&UUID.test(v[1]))versions.add(v[1].toLowerCase())
    }
    if(!page.cursor||seen.has(page.cursor)){
-    if(page.truncated!==false||versions.size!==1)deny()
+    if(page.truncated!==false||versions.size!==1||expectedVersion!==undefined&&!versions.has(expectedVersion.toLowerCase()))deny()
     return Object.freeze({version:[...versions][0],sha:m.commit_hash})
    }
    seen.add(page.cursor);cursor=page.cursor
