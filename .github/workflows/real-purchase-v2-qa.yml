@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci
-      - run: node --test tests/evidence-purchase-v2.test.mjs tests/evidence-purchase-v2-media.test.mjs tests/evidence-purchase-v2-adapter.test.mjs
+      - run: node --test tests/evidence-purchase-v2.test.mjs tests/evidence-purchase-v2-media.test.mjs tests/evidence-purchase-v2-adapter.test.mjs tests/evidence-purchase-v2-owner-service.test.mjs
   postgres-adapter-lab:
     runs-on: ubuntu-latest
     timeout-minutes: 10
