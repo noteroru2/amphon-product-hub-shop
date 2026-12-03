@@ -38,6 +38,6 @@ jobs:
           echo 'New worker diagnostic verified: REQUEST_REJECTED'
           got="$(curl --silent --show-error --max-time 15 --output "$tmp" --write-out '%{http_code}' -X POST -H "Origin: $origin" -H 'Authorization: Bearer synthetic.invalid.jwt' -H 'Content-Type: application/json' --data "$body" "$url")"
           test "$got" = 403
-          jq -e '.error == "V2_REVIEW_UNAVAILABLE" and (keys == ["diagnostic","error"]) and (.diagnostic == "RPC_REJECTED" or .diagnostic == "RPC_TRANSPORT" or .diagnostic == "RPC_INVALID_RESPONSE" or .diagnostic == "REQUEST_REJECTED")' "$tmp" >/dev/null
+          jq -e '.error == "V2_REVIEW_UNAVAILABLE" and (keys == ["diagnostic","error"]) and (.diagnostic == "RPC_REJECTED")' "$tmp" >/dev/null
           printf 'Synthetic bearer diagnostic: %s\n' "$(jq -r '.diagnostic' "$tmp")"
           echo 'LIVE_DENIAL_PASS — no real evidence, no real token, no publication or deployment'
