@@ -39,7 +39,7 @@ test('R2 requests identity representation, accepts only exact identity bytes and
  }})
  assert.deepEqual(await make({'content-encoding':'identity'})(key,proof),new Uint8Array(bytes))
  for(const [headers,status,code] of [
-  [{},400,'R2_S3_NON_XML_400'],[{},404,'R2_HTTP_404'],[{},429,'R2_HTTP_429'],
+  [{},400,'R2_HTTP_400'],[{},404,'R2_HTTP_404'],[{},429,'R2_HTTP_429'],
   [{etag:'"changed"'},200,'R2_ETAG'],[{'content-type':'application/octet-stream'},200,'R2_MIME'],
   [{'content-encoding':'gzip'},200,'R2_ENCODING'],[{'content-encoding':'br'},200,'R2_ENCODING'],
   [{'content-length':String(bytes.length+1)},200,'R2_BODY']
