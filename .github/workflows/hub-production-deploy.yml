@@ -39,36 +39,24 @@ jobs:
     outputs:
       deploy_allowed: ${{ steps.guard.outputs.deploy_allowed }}
     steps:
-      - uses: actions/checkout@v4
-        if: github.event_name == 'push'
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Keep V2-related main pushes dark; require a controlled manual release
+      - name: Preserve the accepted V1/V2 production UI; manual release only
         id: guard
         env:
           EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
           ENABLE_V1: ${{ inputs.enable_owner_queue }}
           ENABLE_V2: ${{ inputs.enable_purchase_v2_review }}
         run: |
-          if [ "$EVENT" = workflow_dispatch ]; then
-            if [ "$ENABLE_V2" = true ] && [ "$ENABLE_V1" != true ]; then
-              echo 'V2 requires preserving the existing Owner queue'; exit 1
-            fi
-            echo 'deploy_allowed=true' >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          if [ "$EVENT" = push ]; then
+            echo 'V2-related release requires explicit manual dispatch; all main pushes leave existing Hub untouched'
+            echo 'deploy_allowed=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          test "$EVENT" = push
-          git cat-file -e "$BEFORE^{commit}"
-          git diff --name-only "$BEFORE" "$AFTER" > "$RUNNER_TEMP/hub-changes.txt"
-          if grep -Eq '^(src/components/(PurchaseV2OwnerReview|TradeEvidenceCenter)\.tsx|workers/evidence-v2-review/.*|\.github/workflows/hub-production-deploy\.yml|scripts/evidence-hub-build-gate\.mjs)$' "$RUNNER_TEMP/hub-changes.txt"; then
-            echo 'V2-related release requires explicit manual dispatch; existing Hub untouched'
-            echo 'deploy_allowed=false' >> "$GITHUB_OUTPUT"
-          else
-            echo 'deploy_allowed=true' >> "$GITHUB_OUTPUT"
+          test "$EVENT" = workflow_dispatch
+          if [ "$ENABLE_V1" != true ] || [ "$ENABLE_V2" != true ]; then
+            echo 'Both accepted Owner review features must be explicitly preserved'; exit 1
           fi
+          echo 'deploy_allowed=true' >> "$GITHUB_OUTPUT"
   deploy:
     needs: release_guard
     if: github.ref == 'refs/heads/main' && needs.release_guard.outputs.deploy_allowed == 'true'
