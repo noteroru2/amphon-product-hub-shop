@@ -16,12 +16,12 @@ on:
   workflow_dispatch:
     inputs:
       enable_owner_queue:
-        description: 'Enable reviewed Owner-only evidence queue UI (no dispatch, no website deploy)'
+        description: 'Must remain false for P2: Publisher queue UI is not authorized'
         type: boolean
         required: true
         default: false
       enable_purchase_v2_review:
-        description: 'Enable private V2 Owner review only after proof and security acceptance (requires owner queue)'
+        description: 'Enable private V2 Owner review only; requires approved private media, not Publisher'
         type: boolean
         required: true
         default: false
@@ -39,7 +39,7 @@ jobs:
     outputs:
       deploy_allowed: ${{ steps.guard.outputs.deploy_allowed }}
     steps:
-      - name: Preserve the accepted V1/V2 production UI; manual release only
+      - name: P2 private review only; manual release with Publisher off
         id: guard
         env:
           EVENT: ${{ github.event_name }}
@@ -53,8 +53,8 @@ jobs:
             exit 0
           fi
           test "$EVENT" = workflow_dispatch
-          if [ "$ENABLE_V1" != true ] || [ "$ENABLE_V2" != true ]; then
-            echo 'Both accepted Owner review features must be explicitly preserved'; exit 1
+          if [ "$ENABLE_V1" != false ] || [ "$ENABLE_V2" != true ]; then
+            echo 'P2 requires Publisher UI off and private V2 review explicitly enabled'; exit 1
           fi
           echo 'deploy_allowed=true' >> "$GITHUB_OUTPUT"
   deploy:
@@ -74,11 +74,11 @@ jobs:
       # Owner live probe PASS; enable only private image reads, not Publisher.
       VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED: 'YES_OWNER_ENABLED'
       VITE_EVIDENCE_PRIVATE_MEDIA_API: https://evidence-media.amphon.co.th/api/private-image
-      # Default dark, including main pushes. Explicit manual activation only after live mapping review.
-      VITE_EVIDENCE_PUBLISHER_UI_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'YES_OWNER_ENABLED' || 'false' }}
-      VITE_EVIDENCE_PUBLISHER_API: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'https://evidence-publisher.amphon.co.th' || '' }}
+      # P2 review-only release: Publisher is hard-disabled; no endpoint is bundled.
+      VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'
+      VITE_EVIDENCE_PUBLISHER_API: ''
 
-      VITE_PURCHASE_V2_REVIEW_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && inputs.enable_purchase_v2_review && 'YES_OWNER_ENABLED' || 'false' }}
+      VITE_PURCHASE_V2_REVIEW_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_purchase_v2_review && 'YES_OWNER_ENABLED' || 'false' }}
 
     steps:
       - uses: actions/checkout@v4

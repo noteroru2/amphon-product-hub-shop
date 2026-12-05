@@ -44,8 +44,8 @@ test('production deploy workflow checks build settings before build and remains 
  assert.ok(w.includes("enable_owner_queue:"))
  assert.ok(w.includes("type: boolean"))
  assert.ok(w.includes("default: false"))
- assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'YES_OWNER_ENABLED' || 'false' }}"))
- assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_API: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'https://evidence-publisher.amphon.co.th' || '' }}"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_API: ''"))
  const gate=w.indexOf('node scripts/evidence-hub-build-gate.mjs')
  const regressions=w.indexOf('node --test tests/evidence-hub-dark-cutover.test.mjs')
  const build=w.indexOf('run: npm run build')
@@ -71,8 +71,8 @@ test('P9 keeps private media pinned; queue UI is dark unless explicitly dispatch
  assert.ok(w.includes("enable_owner_queue:"))
  assert.ok(w.includes("type: boolean"))
  assert.ok(w.includes("default: false"))
- assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'YES_OWNER_ENABLED' || 'false' }}"))
- assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_API: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_owner_queue && 'https://evidence-publisher.amphon.co.th' || '' }}"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_UI_ENABLED: 'false'"))
+ assert.ok(w.includes("VITE_EVIDENCE_PUBLISHER_API: ''"))
  assert.ok(w.includes('node --test tests/evidence-hub-dark-cutover.test.mjs'))
 })
 
@@ -97,19 +97,22 @@ test('first Publisher release restricts selection to reviewed amphon page and re
  assert.doesNotMatch(panel,/console\.|localStorage|workflow.*dispatches/)
 })
 
-test('P0 review pins exact new production SHA and not historic SHA',()=>{
- assert.ok(ui.includes("p_expected_sha:'1df9f78a50a92e032fb0e6a675759e980c015266'"))
+test('P2 review pins exact verified production SHA and rejects historical SHA',()=>{
+ assert.ok(ui.includes("p_expected_sha:'e570dbe08c04131c251ff0ab5841540fc2dc4ff8'"))
+ assert.ok(!ui.includes("p_expected_sha:'1df9f78a50a92e032fb0e6a675759e980c015266'"))
  assert.ok(!ui.includes("p_expected_sha:'ee6a8d6304d4cd06674236858924bcf5825e0b26'"))
 })
 
 
-test('V2 review requires explicit manual activation alongside V1 and private media',()=>{
+test('P2 V2 review is independent of Publisher and requires private media',()=>{
  const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
  const v2=readFileSync(new URL('../src/components/PurchaseV2OwnerReview.tsx',import.meta.url),'utf8')
  assert.ok(w.includes('enable_purchase_v2_review:'))
  assert.ok(w.includes("needs.release_guard.outputs.deploy_allowed == 'true'"))
  assert.ok(w.includes('V2-related release requires explicit manual dispatch'))
- assert.ok(w.includes("inputs.enable_owner_queue && inputs.enable_purchase_v2_review"))
+ assert.ok(w.includes("VITE_PURCHASE_V2_REVIEW_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_purchase_v2_review && 'YES_OWNER_ENABLED' || 'false' }}"))
+ assert.ok(!w.includes("inputs.enable_owner_queue && inputs.enable_purchase_v2_review"))
+ assert.match(ui,/isOwner && import\.meta\.env\.VITE_EVIDENCE_PUBLISHER_UI_ENABLED!=='YES_OWNER_ENABLED' && current\?\.status === 'APPROVED'/)
  assert.ok(ui.includes("isOwner && import.meta.env.VITE_PURCHASE_V2_REVIEW_ENABLED==='YES_OWNER_ENABLED'"))
  assert.ok(ui.includes("current.kind==='purchase' && current.category==='notebook'"))
  assert.ok(v2.includes("if(size>1048576)"))
@@ -117,6 +120,12 @@ test('V2 review requires explicit manual activation alongside V1 and private med
  assert.ok(v2.includes("v.public_release!==false"))
  assert.throws(()=>validateBuildEnv({VITE_PURCHASE_V2_REVIEW_ENABLED:'YES_OWNER_ENABLED'}))
  assert.throws(()=>validateBuildEnv({VITE_PURCHASE_V2_REVIEW_ENABLED:'true'}))
+ const privateV2={VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PRIVATE_MEDIA_API:APPROVED_ENDPOINT,VITE_EVIDENCE_PUBLISHER_UI_ENABLED:'false',VITE_EVIDENCE_PUBLISHER_API:'',VITE_PURCHASE_V2_REVIEW_ENABLED:'YES_OWNER_ENABLED'}
+ assert.equal(validateBuildEnv(privateV2),'YES_OWNER_ENABLED')
+ assert.throws(()=>validateBuildEnv({...privateV2,VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'false',VITE_EVIDENCE_PRIVATE_MEDIA_API:''}))
+ assert.throws(()=>validateBuildEnv({...privateV2,VITE_EVIDENCE_PRIVATE_MEDIA_API:'https://evil.invalid/api/private-image'}))
+ assert.throws(()=>validateBuildEnv({...privateV2,VITE_EVIDENCE_PUBLISHER_API:APPROVED_PUBLISHER_ENDPOINT}))
+ assert.throws(()=>validateBuildEnv({...privateV2,VITE_EVIDENCE_PUBLISHER_UI_ENABLED:'YES_OWNER_ENABLED'}))
  assert.equal(validateBuildEnv({VITE_EVIDENCE_PRIVATE_MEDIA_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PRIVATE_MEDIA_API:APPROVED_ENDPOINT,VITE_EVIDENCE_PUBLISHER_UI_ENABLED:'YES_OWNER_ENABLED',VITE_EVIDENCE_PUBLISHER_API:APPROVED_PUBLISHER_ENDPOINT,VITE_PURCHASE_V2_REVIEW_ENABLED:'YES_OWNER_ENABLED'}),'YES_OWNER_ENABLED')
 })
 
@@ -124,13 +133,13 @@ import {spawnSync} from 'node:child_process'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-test('accepted production Hub cannot be replaced by a default-dark push or incomplete manual dispatch',()=>{
+test('P2 Hub cannot deploy from push or manual dispatch with Publisher enabled or V2 disabled',()=>{
  const w=readFileSync(new URL('../.github/workflows/hub-production-deploy.yml',import.meta.url),'utf8')
  const guard=w.slice(w.indexOf('  release_guard:'),w.indexOf('\n  deploy:'))
  const shell=guard.split('        run: |\n')[1].split('\n').map(line=>line.replace(/^          /,'')).join('\n')
  const dir=mkdtempSync(join(tmpdir(),'hub-release-guard-'))
  try{
-  for(const [i,event,v1,v2,expected] of [[0,'push','','','false'],[1,'push','true','true','false'],[2,'workflow_dispatch','false','false',null],[3,'workflow_dispatch','true','false',null],[4,'workflow_dispatch','false','true',null],[5,'workflow_dispatch','true','true','true'],[6,'pull_request','true','true',null]]){
+  for(const [i,event,v1,v2,expected] of [[0,'push','','','false'],[1,'push','true','true','false'],[2,'workflow_dispatch','false','false',null],[3,'workflow_dispatch','true','false',null],[4,'workflow_dispatch','false','true','true'],[5,'workflow_dispatch','true','true',null],[6,'pull_request','true','true',null],[7,'workflow_dispatch','','true',null],[8,'workflow_dispatch','false','',null],[9,'workflow_dispatch','FALSE','true',null]]){
    const output=join(dir,String(i))
    const r=spawnSync('bash',['-c',shell],{env:{...process.env,EVENT:event,ENABLE_V1:v1,ENABLE_V2:v2,GITHUB_OUTPUT:output},encoding:'utf8'})
    if(expected===null)assert.notEqual(r.status,0)
