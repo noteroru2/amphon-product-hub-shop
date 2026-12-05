@@ -14,7 +14,7 @@ export function validateBuildEnv(env) {
  if (publisher === 'YES_OWNER_ENABLED' && (flag !== 'YES_OWNER_ENABLED' || publisherEndpoint !== APPROVED_PUBLISHER_ENDPOINT)) throw Error('PUBLISHER_ENDPOINT_NOT_APPROVED')
  const v2=env.VITE_PURCHASE_V2_REVIEW_ENABLED ?? 'false'
  if(v2!=='false'&&v2!=='YES_OWNER_ENABLED')throw Error('INVALID_V2_REVIEW_FLAG')
- if(v2==='YES_OWNER_ENABLED'&&(flag!=='YES_OWNER_ENABLED'||publisher!=='YES_OWNER_ENABLED'||publisherEndpoint!==APPROVED_PUBLISHER_ENDPOINT))throw Error('V2_REQUIRES_PRIVATE_MEDIA_AND_V1_QUEUE')
+ if(v2==='YES_OWNER_ENABLED'&&flag!=='YES_OWNER_ENABLED')throw Error('V2_REQUIRES_PRIVATE_MEDIA')
  return flag
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
