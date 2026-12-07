@@ -1,0 +1,16 @@
+# Preserve the exact bytes sealed in the R6 acceptance receipt.
+/fixtures/rank-ledger-base.sql -text
+/fixtures/rank-ledger-unstable.sql -text
+/fixtures/rank-ledger-bangkok.sql -text
+/fixtures/rank-ledger-acl.sql -text
+/package-lock.json -text
+/package.json -text
+/pg-rank-transport.mjs -text
+/rank-writer-server-draft.mjs -text
+/runtime-acceptance.mjs -text
+/rank-import-recovery.mjs -text
+/transaction-plan.mjs -text
+/rank-time.mjs -text
+/rank-project-registration.json -text
+/run-hosted-synthetic.py -text
+/SHA256SUMS.txt -text

@@ -1,0 +1,34 @@
+name: R6 Writer Runtime Synthetic Acceptance (draft)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_synthetic_only:
+        description: Run the pinned Writer Runtime suite against disposable PostgreSQL
+        type: boolean
+        default: false
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: r6-writer-runtime-synthetic
+  cancel-in-progress: false
+jobs:
+  synthetic-writer:
+    if: ${{ inputs.confirm_synthetic_only && github.repository == 'noteroru2/amphon-product-hub-shop' && github.event.repository.private == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: release-candidates/r6-hosted-runner
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify sealed inputs
+        run: |
+          sha256sum --check --strict SHA256SUMS.txt
+          python3 run-hosted-synthetic.py --preflight
+      - name: Prepare pinned images and lockfile dependencies
+        run: python3 run-hosted-synthetic.py --prepare
+      - name: Run the same pg suite in an isolated loopback namespace
+        run: python3 run-hosted-synthetic.py --acceptance

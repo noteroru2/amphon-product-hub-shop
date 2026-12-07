@@ -1,0 +1,39 @@
+{
+  "id": "r6-synthetic-provider-project-01",
+  "domain": "synthetic-rank.example.invalid",
+  "locations": [
+    {
+      "lang": "en",
+      "loc_id": 9001
+    }
+  ],
+  "device": "desktop",
+  "keywords": [
+    "synthetic keyword 01",
+    "synthetic keyword 02",
+    "synthetic keyword 03",
+    "synthetic keyword 04",
+    "synthetic keyword 05",
+    "synthetic keyword 06",
+    "synthetic keyword 07",
+    "synthetic keyword 08",
+    "synthetic keyword 09",
+    "synthetic keyword 10",
+    "synthetic keyword 11",
+    "synthetic keyword 12",
+    "synthetic keyword 13",
+    "synthetic keyword 14",
+    "synthetic keyword 15",
+    "synthetic keyword 16",
+    "synthetic keyword 17",
+    "synthetic keyword 18",
+    "synthetic keyword 19",
+    "synthetic keyword 20",
+    "synthetic keyword 21",
+    "synthetic keyword 22",
+    "synthetic keyword 23",
+    "synthetic keyword 24",
+    "synthetic keyword 25"
+  ],
+  "limit": 25
+}

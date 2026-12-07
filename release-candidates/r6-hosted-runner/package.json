@@ -1,0 +1,12 @@
+{
+  "name": "synthetic-r6-rank-writer-lab",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.23.4"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}
