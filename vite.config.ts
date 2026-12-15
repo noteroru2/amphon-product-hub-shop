@@ -15,6 +15,17 @@ export default defineConfig({
     },
   },
   plugins: [
+    {
+      name: 'amphon-required-backend-build-gate',
+      configResolved(config) {
+        if (config.command !== 'build') return
+        const endpoint = config.env.VITE_R2_UPLOAD_API
+        const approved = 'https://amphon-product-images.noteroru2.workers.dev'
+        if (endpoint !== approved && endpoint !== approved + '/') {
+          throw new Error('HUB_BUILD_BLOCKED: VITE_R2_UPLOAD_API missing or not the approved Hub backend')
+        }
+      },
+    },
     react(),
     VitePWA({
       registerType: 'autoUpdate',
