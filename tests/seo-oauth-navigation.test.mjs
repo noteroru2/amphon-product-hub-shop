@@ -15,7 +15,9 @@ test('older PWA authorization shell resumes on the owned Edge endpoint with the 
 test('new service worker leaves OAuth/MCP navigations to the server and keeps normal Hub navigation offline-capable',()=>{
  const source=compile(readFileSync(new URL('../vite.config.ts',import.meta.url),'utf8')).replace(/^import .*$/gm,'').replace('export default','return')
  const config=new Function('defineConfig','react','VitePWA',source)(x=>x,()=>({}),x=>x)
- const denylist=config.plugins[1].workbox.navigateFallbackDenylist
+ const pwa=config.plugins.find(plugin=>plugin?.workbox)
+ assert.ok(pwa,'PWA Workbox configuration must be present')
+ const denylist=pwa.workbox.navigateFallbackDenylist
  for(const path of ['/seo-connector/authorize?state=fixture','/seo-connector/mcp','/.well-known/oauth-protected-resource/seo-connector/mcp','/.well-known/oauth-authorization-server/seo-connector'])assert.equal(denylist.some(re=>re.test(path)),true,path)
  for(const path of ['/','/?seo_mcp_request=fixture','/?tab=seo','/products'])assert.equal(denylist.some(re=>re.test(path)),false,path)
 })
