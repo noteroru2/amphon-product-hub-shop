@@ -1,0 +1,122 @@
+name: Hub PWA validated upload only
+on:
+  push:
+    branches: ['release/hub-pwa-v321-upload-20261215']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: hub-pwa-validated-upload-20261215
+  cancel-in-progress: false
+jobs:
+  validate-upload:
+    if: github.ref == 'refs/heads/release/hub-pwa-v321-upload-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CANDIDATE_SHA: '88c10142801a841703b26381e0c6d0c5d01b943c'
+      EXPECTED_ARTIFACT_SHA: '3a60a6e27366496b86651a7da3a3c2e84d0dce4a387f549788165dd4269b10ce'
+      CLOUDFLARE_ACCOUNT_ID: '2382f4589cd2452e9e3b7b83c25d4fc0'
+      CLOUDFLARE_SEND_METRICS: 'false'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '88c10142801a841703b26381e0c6d0c5d01b943c'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify and retrieve exact successful QA artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49458909077" | jq -e --arg sha "$CANDIDATE_SHA" '.head_sha == $sha and .status == "completed" and .conclusion == "success"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16841127165" | jq -e --arg sha "$EXPECTED_ARTIFACT_SHA" '.expired == false and .digest == ("sha256:" + $sha) and .workflow_run.id == 49458909077' >/dev/null
+          curl --fail --silent --show-error --location -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/16841127165/zip" -o "$RUNNER_TEMP/hub-pwa-dist.zip"
+          echo "$EXPECTED_ARTIFACT_SHA  $RUNNER_TEMP/hub-pwa-dist.zip" | sha256sum --check
+          mkdir -p dist
+          unzip -q "$RUNNER_TEMP/hub-pwa-dist.zip" -d dist
+          jq -e --arg sha "$CANDIDATE_SHA" '.commit == $sha' dist/release.json >/dev/null
+          node scripts/verify-hub-pwa-dist.mjs
+      - run: npm ci
+      - name: Install Chromium for isolated service worker acceptance
+        run: npx --no-install playwright install chromium
+      - name: Real browser upgrade and draft preservation acceptance
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import {createServer} from 'node:http'
+          import {readFile} from 'node:fs/promises'
+          import {resolve,extname,sep} from 'node:path'
+          import {chromium} from 'playwright'
+          let next = false
+          const root=resolve('dist')
+          const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.webmanifest':'application/manifest+json','.css':'text/css','.png':'image/png','.svg':'image/svg+xml'}
+          const oldSw="self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));"
+          const server=createServer(async(req,res)=>{
+            const pathname=new URL(req.url,'http://localhost').pathname
+            res.setHeader('Cache-Control','no-store')
+            if(!next && pathname==='/sw.js'){res.setHeader('Content-Type','text/javascript');res.end(oldSw);return}
+            if(!next && pathname==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Old Hub fixture</title><body>Old Hub fixture</body>');return}
+            const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname))
+            if(!file.startsWith(root+sep)){res.writeHead(400).end();return}
+            try { const data=await readFile(file);res.setHeader('Content-Type',types[extname(file)]||'application/octet-stream');res.end(data) }catch{res.writeHead(404).end()}
+          })
+          await new Promise(r=>server.listen(0,'127.0.0.1',r))
+          const origin='http://127.0.0.1:'+server.address().port
+          const browser=await chromium.launch({headless:true})
+          try {
+            const context=await browser.newContext()
+            await context.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort())
+            const a=await context.newPage()
+            await a.goto(origin)
+            await a.evaluate(async()=>{await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});await navigator.serviceWorker.ready})
+            await a.waitForFunction(()=>!!navigator.serviceWorker.controller)
+            const b=await context.newPage()
+            await b.goto(origin)
+            await b.waitForFunction(()=>!!navigator.serviceWorker.controller)
+            for(const p of [a,b]) await p.evaluate(()=>{window.__oldController=navigator.serviceWorker.controller;window.__oldPage=true})
+            await a.evaluate(()=>new Promise((ok,fail)=>{
+              const open=indexedDB.open('amphon-product-hub',2)
+              open.onupgradeneeded=()=>{if(!open.result.objectStoreNames.contains('drafts'))open.result.createObjectStore('drafts',{keyPath:'localId'})}
+              open.onerror=()=>fail(open.error)
+              open.onsuccess=()=>{const db=open.result;const tx=db.transaction('drafts','readwrite');tx.objectStore('drafts').put({localId:'synthetic-qa-only',images:[{name:'fixture.jpeg',blob:new Blob(['synthetic-photo'],{type:'image/jpeg'})}]});tx.oncomplete=()=>{db.close();ok()};tx.onerror=()=>fail(tx.error)}
+            }))
+            next=true
+            await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()})
+            await a.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,{},{timeout:30000})
+            for(const p of [a,b]) assert.equal(await p.evaluate(()=>window.__oldPage===true&&navigator.serviceWorker.controller===window.__oldController),true)
+            console.log('PASS new generated worker waits while two old pages remain open')
+            await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();r.waiting.postMessage({type:'SKIP_WAITING'})})
+            for(const p of [a,b]) await p.waitForFunction(()=>!!navigator.serviceWorker.controller&&navigator.serviceWorker.controller!==window.__oldController,{},{timeout:30000})
+            for(const p of [a,b]) assert.equal(await p.evaluate(()=>window.__oldPage===true),true)
+            console.log('PASS explicit activation does not reload either existing page')
+            await a.reload()
+            await a.waitForFunction(()=>document.title==='AMPHON Product Hub')
+            const blob=await a.evaluate(()=>new Promise((ok,fail)=>{
+              const open=indexedDB.open('amphon-product-hub',2)
+              open.onerror=()=>fail(open.error)
+              open.onsuccess=()=>{const db=open.result;const tx=db.transaction('drafts','readonly');const req=tx.objectStore('drafts').get('synthetic-qa-only');req.onerror=()=>fail(req.error);req.onsuccess=async()=>{try{ok(await req.result.images[0].blob.text())}catch(e){fail(e)}finally{db.close()}}}
+            }))
+            assert.equal(blob,'synthetic-photo')
+            assert.equal(await a.evaluate(async()=>{const r=await fetch('/release.json?t='+Date.now(),{cache:'no-store'});return (await r.json()).commit}),process.env.CANDIDATE_SHA)
+            console.log('PASS explicit reload preserves IndexedDB photo Blob and fetches exact release ID')
+          }finally{await browser.close();await new Promise(r=>server.close(r))}
+          JS
+      - name: Guard baseline and upload candidate only (no deployment)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/amphon-product-hub"
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/deployments" | jq -e '.success == true and .result.deployments[0].id == "bd2dbe57-4ef5-4ceb-a904-1d44c5fc846a" and .result.deployments[0].versions == [{"version_id":"92795334-0e54-453b-8921-a072bee835d5","percentage":100}]' >/dev/null
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/subdomain" | jq -e '.success == true and .result.enabled == false and .result.previews_enabled == false' >/dev/null
+          sha256sum dist/index.html dist/sw.js dist/assets/index-*.js
+          npx --no-install wrangler versions upload --config wrangler.jsonc --keep-vars --strict --tag pwa-v321-88c10142801a --message "P0 PWA recovery: exact passed artifact 16841127165; upload only; V321 retained"
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/deployments" | jq -e '.success == true and .result.deployments[0].id == "bd2dbe57-4ef5-4ceb-a904-1d44c5fc846a" and .result.deployments[0].versions == [{"version_id":"92795334-0e54-453b-8921-a072bee835d5","percentage":100}]' >/dev/null
+          echo 'UPLOAD_ONLY_BASELINE_PASS'
