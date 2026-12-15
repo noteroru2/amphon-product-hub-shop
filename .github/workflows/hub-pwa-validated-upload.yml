@@ -88,10 +88,24 @@ jobs:
             }))
             next=true
             await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()})
-            await a.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,{},{timeout:30000})
+            // Poll awaited values from Node, not async waitForFunction predicates.
+            let installed = false
+            for(let i=0;i<120;i++){
+              const state=await a.evaluate(async()=>{
+                const r=await navigator.serviceWorker.getRegistration()
+                return {waiting:r?.waiting?.state??null,installing:r?.installing?.state??null,oldController:navigator.serviceWorker.controller===window.__oldController}
+              })
+              assert.equal(state.oldController,true,'new worker activated without approval')
+              if(state.waiting==='installed'){installed=true;break}
+              await new Promise(r=>setTimeout(r,250))
+            }
+            assert.equal(installed,true,'new worker never entered waiting state')
+            await new Promise(r=>setTimeout(r,750))
             for(const p of [a,b]) assert.equal(await p.evaluate(()=>window.__oldPage===true&&navigator.serviceWorker.controller===window.__oldController),true)
+            const stillWaiting=await a.evaluate(async()=> (await navigator.serviceWorker.getRegistration())?.waiting?.state)
+            assert.equal(stillWaiting,'installed','worker must remain waiting before explicit activation')
             console.log('PASS new generated worker waits while two old pages remain open')
-            await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();r.waiting.postMessage({type:'SKIP_WAITING'})})
+            await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();if(!r?.waiting)throw Error('WAITING_WORKER_LOST');r.waiting.postMessage({type:'SKIP_WAITING'})})
             for(const p of [a,b]) await p.waitForFunction(()=>!!navigator.serviceWorker.controller&&navigator.serviceWorker.controller!==window.__oldController,{},{timeout:30000})
             for(const p of [a,b]) assert.equal(await p.evaluate(()=>window.__oldPage===true),true)
             console.log('PASS explicit activation does not reload either existing page')
