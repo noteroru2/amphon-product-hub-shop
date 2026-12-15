@@ -1,5 +1,4 @@
-const CHUNK_RECOVERY_KEY = 'amphon-hub:chunk-recovery-attempt'
-const RECOVERY_WINDOW_MS = 20_000
+import { checkHubWorker } from './pwaRecovery'
 
 function messageOf(value: unknown) {
   if (value instanceof Error) return `${value.name}: ${value.message}`
@@ -19,20 +18,10 @@ export function isRecoverableChunkError(value: unknown) {
   ].some((needle) => message.includes(needle))
 }
 
-async function updateServiceWorker() {
-  if (!('serviceWorker' in navigator)) return
-  const registrations = await navigator.serviceWorker.getRegistrations().catch(() => [])
-  await Promise.all(registrations.map((registration) => registration.update().catch(() => undefined)))
-}
-
 async function recoverFromChunkFailure(reason: unknown) {
   if (!isRecoverableChunkError(reason)) return
-  const previous = Number(sessionStorage.getItem(CHUNK_RECOVERY_KEY) || 0)
-  if (Date.now() - previous < RECOVERY_WINDOW_MS) return
-
-  sessionStorage.setItem(CHUNK_RECOVERY_KEY, String(Date.now()))
-  await updateServiceWorker()
-  window.location.reload()
+  // Refresh the worker check, never navigate automatically while a form is open.
+  await checkHubWorker().catch(() => undefined)
 }
 
 export function installRuntimeRecovery() {
@@ -42,26 +31,11 @@ export function installRuntimeRecovery() {
   window.addEventListener('error', (event) => {
     void recoverFromChunkFailure(event.error || event.message)
   })
-
-  // Once the new shell has stayed alive for a while, allow a future recovery.
-  window.setTimeout(() => sessionStorage.removeItem(CHUNK_RECOVERY_KEY), RECOVERY_WINDOW_MS)
 }
 
 export async function hardReloadHub() {
-  try {
-    if ('serviceWorker' in navigator) {
-      const registrations = await navigator.serviceWorker.getRegistrations()
-      await Promise.all(registrations.map((registration) => registration.unregister()))
-    }
-    if ('caches' in window) {
-      const names = await caches.keys()
-      await Promise.all(
-        names
-          .filter((name) => name !== 'product-images')
-          .map((name) => caches.delete(name)),
-      )
-    }
-  } finally {
-    window.location.replace(`/?recovered=${Date.now()}`)
-  }
+  // Manual crash-screen action only. Never clear CacheStorage, IndexedDB or auth storage.
+  if (!window.confirm('กรุณาสำรองรูปต้นฉบับและบันทึกงานก่อนเปิดแอปใหม่ ต้องการดำเนินการหรือไม่?')) return
+  await checkHubWorker(true).catch(() => undefined)
+  window.location.reload()
 }

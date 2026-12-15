@@ -1,3 +1,5 @@
+import { PwaRecoveryPanel } from './components/PwaRecoveryPanel';
+import { canApplyHubUpdate } from './lib/pwaRecovery';
 import { normalizeWarrantyDateInput } from './lib/warrantyDate';
 import { needsListingWork, sortPendingListingWork } from './lib/inventoryWorkQueue';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -222,6 +224,8 @@ function App() {
   const draftRef = useRef(draft);
   const draftCache = useRef(new Map<string, ProductDraft>());
   const draftWrites = useRef(Promise.resolve());
+  const failedDraftWrites = useRef(new Set<string>());
+  const photoJobs = useRef(0);
   function setDraft(value: ProductDraft | ((current: ProductDraft) => ProductDraft)) {
     const next = typeof value === "function" ? value(draftRef.current) : value;
     draftRef.current = next;
@@ -231,8 +235,10 @@ function App() {
   function persistDraft(next: ProductDraft) {
     const write = draftWrites.current.then(async () => {
       await db.drafts.put(next);
+      failedDraftWrites.current.delete(next.localId);
       return true;
     }).catch((error) => {
+      failedDraftWrites.current.add(next.localId);
       setNotice(`เก็บร่างในเครื่องไม่สำเร็จ: ${errorMessage(error)}`);
       return false;
     });
@@ -617,7 +623,9 @@ function App() {
   };
 
   async function addImages(files: FileList | null) {
-    if (!files?.length) return;
+    if (!files?.length || saveLock.current) return;
+    photoJobs.current += 1;
+    try {
     const targetDraftId = draftRef.current.localId;
     const items: ProductImageDraft[] = [];
     for (const file of Array.from(files).slice(0, 20 - draft.images.length)) {
@@ -643,6 +651,7 @@ function App() {
       isCover: currentImages.length === 0 && i === 0,
       imageRole: currentImages.length === 0 && i === 0 ? "cover" : "other",
     }))] });
+    } finally { photoJobs.current -= 1; }
   }
 
   function removeImage(imageId: string) {
@@ -895,6 +904,24 @@ function App() {
     }
   }
 
+  async function preparePwaUpdate() {
+    if (!canApplyHubUpdate({ tab: routeRef.current.tab, saving, locked: saveLock.current, photoJobs: photoJobs.current, online: navigator.onLine })) return false;
+    saveLock.current = true;
+    try {
+      await draftWrites.current;
+      // Fail closed: previously failed local writes must be retried and read back before refresh.
+      for (const id of failedDraftWrites.current) {
+        const pending = draftCache.current.get(id);
+        if (!pending || !await persistDraft(pending)) throw new Error("DRAFT_PERSIST_FAILED");
+      }
+      if (failedDraftWrites.current.size || photoJobs.current || routeRef.current.tab !== "home") throw new Error("UPDATE_BUSY");
+      return true;
+    } catch {
+      saveLock.current = false;
+      return false;
+    }
+  }
+
   if (!isBackendConfigured) return <SetupRequired />;
   if (!authReady) return <LoadingScreen label="กำลังตรวจสอบการเข้าสู่ระบบ" />;
   if (!session) return <LoginScreen />;
@@ -915,6 +942,7 @@ function App() {
       )}
       {notice && <div className="toast">{notice}</div>}
       <main className="phone-frame">
+        {tab === "home" && profile?.active && <PwaRecoveryPanel prepare={preparePwaUpdate} release={() => { saveLock.current = false; }} />}
         {backendError && tab !== "add" && (
           <InlineError
             message={backendError}

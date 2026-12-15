@@ -15,9 +15,27 @@ export default defineConfig({
     },
   },
   plugins: [
+    {
+      name: 'amphon-required-backend-build-gate',
+      configResolved(config) {
+        if (config.command !== 'build') return
+        const approved = 'https://amphon-product-images.noteroru2.workers.dev'
+        const endpoint = config.env.VITE_R2_UPLOAD_API
+        if (endpoint !== approved && endpoint !== approved + '/') {
+          throw new Error('HUB_BUILD_BLOCKED: VITE_R2_UPLOAD_API missing or unapproved')
+        }
+      },
+      generateBundle(_options, bundle) {
+        const approved = 'https://amphon-product-images.noteroru2.workers.dev'
+        if (!Object.values(bundle).some(item => item.type === 'chunk' && item.isEntry && item.code.includes(approved))) {
+          throw new Error('HUB_BUILD_BLOCKED: approved backend URL missing from entry bundle')
+        }
+      },
+    },
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: false, // explicit registration in pwaRecovery.ts; never auto-reload
       includeAssets: ['icon-192.png', 'icon-512.png'],
       manifest: {
         id: '/',
@@ -46,7 +64,8 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/seo-connector(?:\/|$)/, /^\/\.well-known\/oauth-/],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        skipWaiting: true,
+        skipWaiting: false,
+        globIgnores: ['**/release.json'], // version checks must reach the network
         runtimeCaching: [
           {
             urlPattern: ({ request }) => request.destination === 'image',

@@ -49,12 +49,12 @@ export class AppCrashBoundary extends Component<Props, State> {
           </h1>
           <p style={{ margin: '0 0 16px', color: '#64748b', lineHeight: 1.65, fontSize: 13 }}>
             {chunkFailure
-              ? 'ไฟล์ของ PWA คนละเวอร์ชันกัน ระบบจะโหลดไฟล์ล่าสุดใหม่โดยไม่ลบข้อมูลสินค้า'
+              ? 'อาจพบไฟล์ PWA คนละเวอร์ชันกัน กรุณาตรวจสอบและสำรองรูปต้นฉบับก่อนเปิดแอปใหม่'
               : 'เกิดข้อผิดพลาดในหน้าจอนี้ แทนที่จะปล่อยเป็นจอขาว คุณสามารถโหลด Hub ใหม่ได้ทันที'}
           </p>
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={() => void hardReloadHub()}
             style={{
               width: '100%',
               minHeight: 52,
@@ -83,10 +83,10 @@ export class AppCrashBoundary extends Component<Props, State> {
               cursor: 'pointer',
             }}
           >
-            ล้างไฟล์แอปเก่าและเปิดใหม่
+            ตรวจ Service Worker และเปิดใหม่
           </button>
           <small style={{ display: 'block', marginTop: 12, color: '#94a3b8', lineHeight: 1.5 }}>
-            ข้อมูลสินค้าใน Supabase และร่างในเครื่องจะไม่ถูกลบ
+            ไม่สั่งลบข้อมูลใน Supabase หรือ IndexedDB แต่ข้อมูลที่ยังไม่ได้บันทึกอาจหายเมื่อเปิดใหม่
           </small>
         </section>
       </main>

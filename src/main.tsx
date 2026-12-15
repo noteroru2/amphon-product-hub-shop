@@ -5,6 +5,7 @@ import { AppCrashBoundary } from './components/AppCrashBoundary'
 import { EnrichmentQueueDock } from './components/EnrichmentQueueDock'
 import { PwaInstallPrompt } from './components/PwaInstallPrompt'
 import { installRuntimeRecovery } from './lib/runtimeRecovery'
+import { installHubPwaMonitor } from './lib/pwaRecovery'
 import { seoAuthorizationRecovery } from './lib/seoAuthorizationRecovery'
 import './styles/app.css'
 import './styles/publishCenterOverlay.css'
@@ -54,6 +55,7 @@ function enableMobileImageLibraryPicker() {
 }
 
 installRuntimeRecovery()
+installHubPwaMonitor()
 enableMobileImageLibraryPicker()
 
 const root = document.getElementById('root')
