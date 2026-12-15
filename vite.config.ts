@@ -25,6 +25,15 @@ export default defineConfig({
           throw new Error('HUB_BUILD_BLOCKED: VITE_R2_UPLOAD_API missing or not the approved Hub backend')
         }
       },
+      generateBundle(_options, bundle) {
+        const approved = 'https://amphon-product-images.noteroru2.workers.dev'
+        const entries = Object.values(bundle).filter(
+          item => item.type === 'chunk' && item.isEntry,
+        )
+        if (!entries.some(item => item.type === 'chunk' && item.code.includes(approved))) {
+          throw new Error('HUB_BUILD_BLOCKED: approved backend URL missing from entry bundle')
+        }
+      },
     },
     react(),
     VitePWA({
