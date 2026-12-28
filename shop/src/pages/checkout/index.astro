@@ -422,6 +422,7 @@ const turnstileEnabled = Boolean(settings?.checkout?.turnstileEnabled && setting
         body: JSON.stringify({ ...payload, skus, idempotencyKey, turnstileToken }),
       })
       const result = await response.json().catch(() => ({}))
+      if (response.status === 422 && result.code === 'GATEWAY_REJECTED') sessionStorage.removeItem(keyName)
       if (!response.ok) throw new Error(result.error || `ยืนยันคำสั่งซื้อไม่สำเร็จ (${response.status})`)
       const token = result.order?.publicToken
       if (!token) throw new Error('ไม่พบข้อมูลคำสั่งซื้อ กรุณาลองใหม่อีกครั้ง')

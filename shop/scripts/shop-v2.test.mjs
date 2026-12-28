@@ -53,3 +53,34 @@ for(const method of ['CARD','PROMPTPAY','AUTO'])test('Stripe '+method+' uses one
   assert.equal(body.get('line_items[1][price_data][unit_amount]'),'10000')
   for(const req of sent)assert.equal(req.headers['Idempotency-Key'],'shop-order-order1')
 })
+for (const scenario of ['rejected','timeout','replayed','sold','disabled','unconfirmed']) test('order protection: '+scenario,async()=>{
+  const calls=[]
+  const api=moduleFor('../../workers/r2-upload/src/index.ts',{
+    console:{error(){}},cleanCheckoutText:v=>String(v||''),validCheckoutEmail:()=>true,
+    checkoutWriteOriginAllowed:()=>true,verifyCheckoutTurnstile:async()=>({ok:true}),
+    one4SystemStockEnabled:()=>true,storeJson:(data,status)=>({data,status}),
+    loadStoreSettings:async()=>({purchase_enabled:true,stripe_enabled:true,stripe_promptpay_enabled:scenario!=='disabled'}),
+    reserveOne4SystemStock:async()=>{calls.push('reserve');return {ok:true,outcome:'RESERVED'}},
+    releaseOne4SystemStock:async()=>calls.push('release'),
+    createStripeCheckoutSession:async()=>{calls.push('stripe');throw Object.assign(new Error('test'),{rejected:scenario!=='timeout'})},
+    loadPublicOrder:async()=>({}),
+    serviceRest:async(_env,path)=>{
+      if(path.startsWith('products?'))return scenario==='sold'?[{id:1}]:[]
+      if(path==='rpc/one4_create_commerce_order')return {orderId:'1',paymentMethod:'STRIPE',paymentStatus:'UNPAID',orderStatus:'AWAITING_PAYMENT',...(scenario==='replayed'?{providerCheckoutUrl:'existing'}:{})}
+      if(path==='rpc/cancel_commerce_gateway_order'){calls.push('cancel');return 1}
+      if(path.includes('order_status=eq.CANCELLED'))return scenario==='unconfirmed'?[]:[{id:'1'}]
+      throw new Error('unexpected call '+path)
+    },
+  },s=>s.slice(s.indexOf('async function createPublicCheckout'),s.indexOf('async function notifyPublicOrderPayment'))+'\nexport {createPublicCheckout}')
+  const result=await api.createPublicCheckout({json:async()=>({skus:['SKU'],customerName:'Example',customerPhone:'0800000000',paymentMethod:'STRIPE',providerMethod:'PROMPTPAY',idempotencyKey:crypto.randomUUID()})},{STRIPE_SECRET_KEY:'stub',STRIPE_WEBHOOK_SECRET:'stub'})
+  const [status,expected]={
+    rejected:[422,['reserve','stripe','cancel','release']],
+    timeout:[503,['reserve','stripe']],
+    replayed:[201,['reserve']],
+    sold:[409,[]],
+    disabled:[400,[]],
+    unconfirmed:[503,['reserve','stripe','cancel']],
+  }[scenario]
+  assert.equal(result.status,status)
+  assert.deepEqual(calls,expected)
+})

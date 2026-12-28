@@ -845,7 +845,10 @@ async function stripeRequest(env: Env, path: string, form: URLSearchParams, requ
     body: form.toString(),
   })
   const body = await response.json().catch(() => ({})) as any
-  if (!response.ok) throw new Error(`STRIPE_API:${response.status}:${body?.error?.message || 'Stripe request failed'}`)
+  if (!response.ok) {
+    const rejected = response.status === 400 && body?.error?.type === 'invalid_request_error'
+    throw Object.assign(new Error(`STRIPE_API:${response.status}:${body?.error?.message || 'Stripe request failed'}`),{rejected})
+  }
   return body
 }
 
@@ -1208,6 +1211,10 @@ async function createPublicCheckout(request: Request, env: Env) {
     invoiceAddress: cleanCheckoutText(body.invoiceAddress, 500),
     invoiceEmail: cleanCheckoutText(body.invoiceEmail, 180).toLowerCase(),
   }
+  if (payload.paymentMethod === 'STRIPE' && (!env.STRIPE_SECRET_KEY || !env.STRIPE_WEBHOOK_SECRET
+      || (settings.site_url?.startsWith('https://shop.amphon.co.th') && /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY)))) {
+    return storeJson({error:'ชำระออนไลน์ไม่ได้ชั่วคราว กรุณาติดต่อร้านทาง LINE',code:'PAYMENT_NOT_READY'},503,'no-store')
+  }
   const rail = body.providerMethod ?? 'AUTO'
   if (payload.paymentMethod === 'STRIPE' && (!settings.stripe_enabled || !['AUTO','CARD','PROMPTPAY'].includes(rail)
       || (rail === 'PROMPTPAY' && !settings.stripe_promptpay_enabled))) {
@@ -1254,6 +1261,12 @@ async function createPublicCheckout(request: Request, env: Env) {
       body: JSON.stringify({ checkout: payload, system_reservation: systemReservation }),
     })
   } catch (error) {
+    // A transport error can arrive after the database committed. Only compensate
+    // an explicit rejection, and never unlock inventory owned by a previous attempt.
+    if (!(error instanceof Error && /^SERVICE_REST:4\d\d:/.test(error.message))) throw error
+    const prior = await serviceRest<{id:string}[]>(env,
+      `commerce_orders?select=id&idempotency_key=eq.${encodeURIComponent(payload.idempotencyKey)}&limit=1`)
+    if (prior.length) throw error
     await releaseOne4SystemStock(env, {
       checkoutIdempotencyKey: String(payload.idempotencyKey),
       skus,
@@ -1271,6 +1284,21 @@ async function createPublicCheckout(request: Request, env: Env) {
         const gateway = await createStripeCheckoutSession(env, String(result.orderId), rail)
         result.checkoutUrl = gateway.url
       } catch (error) {
+        if ((error as {rejected?:boolean})?.rejected && !('providerCheckoutUrl' in result)) {
+          // An explicit invalid-request error for a new order cannot yield a
+          // usable redirect. Require a confirmed cancellation before releasing System.
+          await serviceRest(env,'rpc/cancel_commerce_gateway_order',{
+            method:'POST',body:JSON.stringify({target_order_id:result.orderId,reason:'STRIPE_SESSION_CREATE_FAILED'}),
+          })
+          const cancelled = await serviceRest<{id:string}[]>(env,
+            `commerce_orders?select=id&id=eq.${encodeURIComponent(result.orderId)}&order_status=eq.CANCELLED&payment_status=eq.UNPAID&limit=1`)
+          if (cancelled.length) {
+            await releaseOne4SystemStock(env,{
+              checkoutIdempotencyKey:String(payload.idempotencyKey),skus,reason:'STRIPE_SESSION_CREATE_FAILED',
+            })
+            return storeJson({error:'เปิดหน้าชำระเงินไม่ได้ กรุณาเลือกอีกวิธีแล้วลองใหม่',code:'GATEWAY_REJECTED'},422,'no-store')
+          }
+        }
         // Network failure after Stripe accepted the request is ambiguous. Keep the
         // reservation until reconciliation/expiry; retry with the same order key.
         console.error('SHOP_GATEWAY_PENDING', String(result.orderId), String(error).split(':')[1]?.slice(0,3))
