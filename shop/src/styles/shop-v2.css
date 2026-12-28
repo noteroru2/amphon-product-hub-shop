@@ -1,0 +1,64 @@
+:root{--ink:#1b2026;--accent:#ff791f;--edge:#e3e6eb}
+body{color:var(--ink);background:#fff;line-height:1.55}
+body .button-primary,body .v2-buy{background:var(--accent);border:1px solid #f27215;color:#231708;font-weight:800;box-shadow:none}
+body .button-primary:hover{background:#ff963e;color:#181410}
+body :focus-visible{outline:3px solid #166db1;outline-offset:3px}
+body [hidden]{display:none!important}
+body .panel,body .product-card{border:1px solid var(--edge);box-shadow:0 3px 12px #12192706;border-radius:16px}
+.v2-intro{padding-block:22px 12px}
+.v2-intro h1{font-size:clamp(1.35rem,3vw,2.2rem);margin:0;line-height:1.35}
+.v2-intro p{margin:5px 0 15px;color:#58616a}
+.v2-budgets,.v2-tools{display:flex;align-items:center;gap:8px;overflow:auto;padding:3px}
+.v2-budgets a,.v2-tools>*{border:1px solid var(--edge);border-radius:12px;padding:10px 14px;font:inherit;font-weight:650;font-size:.88rem;color:var(--ink);background:white;cursor:pointer;white-space:nowrap;min-height:44px}
+.v2-budgets a:first-child,.v2-tools [aria-pressed=true]{color:white;background:#20242a}
+#latest-products{padding-top:12px}
+.v2-key{font-size:.84rem;line-height:1.5;color:#50565e;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.product-card .v2-key:not(:empty)+.product-meta{display:none}
+.v2-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;border-radius:14px;background:#e4e7eb;overflow:hidden;border:1px solid var(--edge);margin:12px 0}
+.v2-specs div{padding:10px 12px;background:#fafbfc;overflow-wrap:anywhere}
+.v2-specs dt{font-size:.78rem;color:#565f69}
+.v2-specs dd{font-size:.94rem;font-weight:700;margin:3px 0 0}
+.v2-defect{background:#fff5eb;padding:12px;border-left:3px solid #f58223;overflow-wrap:anywhere}
+.v2-filter{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:16px;border-radius:15px;background:#f5f6f8}
+.v2-filter label{flex:1 1 160px;min-width:0;font-size:.86rem}
+.v2-filter :is(input:not([type=checkbox]),select),#area{display:block;width:100%;padding:10px;border:1px solid #ccd1d6;border-radius:9px;background:white;font-size:16px;min-height:46px}
+.v2-table{overflow:auto;margin-block:20px}
+.v2-table table{border-collapse:collapse;width:100%}
+.v2-table caption{text-align:left;padding:12px 0;font-weight:bold}
+.v2-table :is(td,th){border:1px solid var(--edge);padding:12px;min-width:145px;text-align:left}
+.v2-table th{background:#f7f8fa}
+[data-choice]{min-width:0}
+[data-choice] .product-card{height:auto}
+body .buy-panel .v2-line{color:#006739;background:#e3f7eb;border-color:#bce3ca}
+body .buy-panel .v2-buy{width:100%;font-size:1.1rem}
+body .checkout-choice-row label:has(:checked){border-color:#d9640b;background:#fff4e9;color:#231708}
+body .checkout-choice-row label{cursor:pointer;min-height:48px}
+body .checkout-form input,body .checkout-form select{accent-color:#b34a00;font-size:16px;scroll-margin:160px}
+body #checkout-submit:disabled{background:#e2e5e8;border-color:#e2e5e8;color:#515a62;opacity:1}
+#total{display:block;font-size:1.15rem;margin-top:10px}
+#payment-hint{margin:0;color:#48525c;font-size:.9rem}
+body .checkout-member-actions{display:flex;gap:18px;flex-wrap:wrap}
+body .checkout-member-actions a{display:inline-flex;align-items:center;min-height:44px}
+body:has(.checkout-shell) .site-header :is(.nav,.header-search,.shop-search-form){display:none}
+@media(max-width:768px){
+body .buy-panel .purchase-actions #add-to-cart,body .buy-panel .purchase-actions .v2-line{order:1;flex:0 0 auto;min-width:0;width:auto;padding-inline:10px;font-size:.87rem}
+body .buy-panel .purchase-actions .v2-buy{flex:1;min-width:0;width:auto}
+body .buy-panel .product-h1{font-size:1.3rem;line-height:1.32}
+body .product-gallery .gallery-main-photo img{max-height:32svh;object-fit:contain}
+body .buy-panel .price-large{margin-block:5px;font-size:1.7rem}
+.v2-tools{gap:4px;flex-wrap:wrap}
+.v2-tools>*{padding:8px;font-size:.8rem}
+.v2-filter label{flex-basis:128px}
+.v2-intro{padding-top:15px}
+body #checkout-submit{position:static}
+body .site-header .logo span{font-size:12px;max-width:none}
+body .site-header .nav{scrollbar-width:none}
+}
+body:has(.checkout-shell) .header-search-row{display:none}
+@media(max-width:768px){
+body:has(.product-detail) .header-search-row{display:none}
+body:has(.product-detail) .site-header .nav{display:none}
+body .product-gallery .gallery-main-photo img{max-height:29svh}
+body .checkout-grid .panel{padding:15px}
+body .checkout-member-panel.is-guest p{margin:4px 0}
+}

@@ -19,6 +19,7 @@ import '../../styles/auth.css'
   </section>
 </BaseLayout>
 <script>
+  import { trackShopEvent } from '../../lib/conversion-events'
   import { clearPendingCustomerOAuth, consumeCustomerAuthRedirect, friendlyAuthError, getCustomerUser, readPendingCustomerOAuth } from '../../lib/customer-auth'
   const message = document.getElementById('oauth-message') as HTMLElement
   const actions = document.getElementById('oauth-actions') as HTMLElement
@@ -40,6 +41,7 @@ import '../../styles/auth.css'
       }
       message.textContent = pending.mode === 'link' ? 'เชื่อม Google กับบัญชีเรียบร้อยแล้ว' : 'เข้าสู่ระบบด้วย Google สำเร็จ'
       message.className = 'auth-message success'
+      trackShopEvent('login_success')
       const next = pending.next
       clearPendingCustomerOAuth()
       setTimeout(() => { location.replace(next) }, 450)

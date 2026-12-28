@@ -16,12 +16,12 @@ const statusText = (labels:Record<string,string>, value:string) => labels[value]
 ---
 <BaseLayout title={order ? `${order.orderNumber} | AMPHON SHOP` : 'สถานะคำสั่งซื้อ | AMPHON SHOP'} description="ตรวจสอบสถานะคำสั่งซื้อ การชำระเงิน การจัดส่ง เอกสาร และประกัน" canonicalPath={Astro.url.pathname} robots="noindex,nofollow">
   <section class="section checkout-shell"><div class="container narrow-container">
-    {order ? <div id="order-app" class="panel order-panel" data-api={apiBase} data-token={order.publicToken} data-paid={order.paymentStatus === 'PAID' && !['CANCELLED', 'REFUNDED'].includes(order.orderStatus) ? '1' : '0'} data-order-number={order.orderNumber} data-order-total={order.total} data-order-shipping={order.shippingAmount} data-order-items={JSON.stringify(order.items.map((item) => ({ item_id: item.sku, item_name: item.title, price: item.unitPrice, quantity: 1 })))}>
+    {order ? <div id="order-app" class="panel order-panel" data-api={apiBase} data-token={order.publicToken} data-status={order.orderStatus} data-paid={order.paymentStatus === 'PAID' && !['CANCELLED', 'REFUNDED'].includes(order.orderStatus) ? '1' : '0'} data-order-number={order.orderNumber} data-order-total={order.total} data-order-shipping={order.shippingAmount} data-order-items={JSON.stringify(order.items.map((item) => ({ item_id: item.sku, item_name: item.title, price: item.unitPrice, quantity: 1 })))}>
       <div class="eyebrow">สถานะคำสั่งซื้อ</div><h1 class="checkout-title">{order.orderNumber}</h1>
       <div class="order-status-grid"><div><span>สถานะคำสั่งซื้อ</span><strong>{statusText(orderStatusLabel, order.orderStatus)}</strong></div><div><span>การชำระเงิน</span><strong>{statusText(paymentStatusLabel, order.paymentStatus)}</strong></div></div>
       <div class="order-items">{order.items.map((item) => <div><span>{item.title}<small>รหัสสินค้า {item.sku}</small></span><strong>{formatPrice(item.unitPrice)}</strong></div>)}</div>
       <div class="order-money"><div><span>ค่าสินค้า</span><strong>{formatPrice(order.subtotal)}</strong></div><div><span>ค่าจัดส่ง</span><strong>{formatPrice(order.shippingAmount)}</strong></div><div class="grand"><span>รวม</span><strong>{formatPrice(order.total)}</strong></div></div>
-      {order.paymentStatus === 'UNPAID' && order.paymentProvider === 'STRIPE' && order.paymentUrl && <div class="payment-box"><h2>ชำระเงินออนไลน์</h2><p>ดำเนินการชำระเงินผ่านหน้าชำระเงินที่ปลอดภัย แล้วกลับมาตรวจสถานะรายการได้จากหน้านี้</p><a class="button button-primary button-wide" href={order.paymentUrl}>ไปหน้าชำระเงิน</a><p class="microcopy">สงวนสินค้าไว้ถึง {new Date(order.reservationExpiresAt).toLocaleString('th-TH')}</p></div>}
+      {order.orderStatus === 'AWAITING_PAYMENT' && order.paymentStatus === 'UNPAID' && Date.parse(order.reservationExpiresAt) - 600000 > Date.now() && order.paymentProvider === 'STRIPE' && order.paymentUrl && <div class="payment-box"><h2>ชำระเงินออนไลน์</h2><p>ดำเนินการชำระเงินผ่านหน้าชำระเงินที่ปลอดภัย แล้วกลับมาตรวจสถานะรายการได้จากหน้านี้</p><a class="button button-primary button-wide" href={order.paymentUrl}>ชำระต่อด้วยรายการเดิม</a><p class="microcopy">ชำระก่อน {new Date(Date.parse(order.reservationExpiresAt) - 600000).toLocaleString('th-TH')}</p></div>}
       {order.paymentStatus === 'UNPAID' && order.paymentMethod === 'BANK_TRANSFER' && order.paymentInstructions && <div class="payment-box"><h2>ชำระด้วยการโอนเงิน</h2><p><strong>{order.paymentInstructions.bankName}</strong><br/>{order.paymentInstructions.accountName}<br/><span class="account-number">{order.paymentInstructions.accountNumber}</span></p><p class="microcopy">สงวนสินค้าไว้ถึง <span id="expiry-time">{new Date(order.reservationExpiresAt).toLocaleString('th-TH')}</span></p><form id="payment-notify-form"><label><span>เลขอ้างอิง / หมายเหตุการโอน</span><input name="paymentReference" maxlength="180" /></label><button class="button button-primary button-wide" type="submit">แจ้งว่าโอนเงินแล้ว</button><div id="payment-message"></div></form></div>}
       {order.paymentStatus === 'REVIEW' && <div class="notice">ร้านได้รับการแจ้งชำระแล้วและกำลังตรวจสอบ เมื่อยืนยันยอดแล้วสถานะจะเปลี่ยนเป็น “ชำระแล้ว”</div>}
       {order.paymentStatus === 'PAID' && <div class="notice">ชำระเงินเรียบร้อย ร้านกำลังเตรียมและดำเนินการตามคำสั่งซื้อ</div>}{order.paymentStatus === 'REFUND_PENDING' && <div class="notice">กำลังดำเนินการคืนเงิน กรุณารอติดตามสถานะในหน้านี้</div>}
@@ -36,6 +36,42 @@ const statusText = (labels:Record<string,string>, value:string) => labels[value]
 <script>
   import { trackShopEvent } from '../../../lib/conversion-events'
   const app = document.getElementById('order-app') as HTMLElement | null
+  import { removeCartSku } from '../../../lib/cart'
+  if (app) {
+    const skus = (JSON.parse(app.dataset.orderItems || '[]') as {item_id:string}[]).map(item => item.item_id).sort()
+    const key = 'shop-pending:' + skus.join(',')
+    const note = document.createElement('p')
+    note.role = 'status'
+    app.prepend(note)
+    if (sessionStorage.getItem('shop-attach-warning') === app.dataset.token) note.textContent = 'บันทึกประวัติสมาชิกไม่สำเร็จ โปรดเก็บลิงก์นี้ไว้ติดตามสินค้า '
+    if (app.dataset.paid === '1' || ['CANCELLED','EXPIRED','REFUNDED'].includes(app.dataset.status || '')) {
+      if (sessionStorage.getItem(key) === app.dataset.token) {
+        if (app.dataset.paid === '1') skus.forEach(removeCartSku)
+        sessionStorage.removeItem(key)
+      }
+    } else if (app.dataset.status === 'AWAITING_PAYMENT') {
+      const state = new URLSearchParams(location.search).get('payment')
+      if (state === 'cancelled') {
+        trackShopEvent('payment_cancel')
+        note.textContent += 'ยังไม่ได้ชำระ สามารถใช้รายการเดิมได้ขณะลิงก์ยังไม่หมดอายุ'
+      }
+      if (state === 'success') {
+        app.querySelector('.payment-box')?.setAttribute('hidden','')
+        note.textContent += 'กำลังตรวจสอบยอดกับธนาคาร กรุณาอย่าชำระซ้ำ'
+      }
+      let attempts = 0
+      const poll = async () => {
+        try {
+          const r = await fetch(app.dataset.api + '/orders/' + encodeURIComponent(app.dataset.token || ''), {cache:'no-store'})
+          const data = r.ok && (await r.json()).order
+          if (data && (data.paymentStatus === 'PAID' || data.orderStatus !== app.dataset.status)) return location.reload()
+        } catch { /* Retry a bounded number of times after a network interruption. */ }
+        if (++attempts < 12) setTimeout(poll, 5000)
+        else note.textContent += ' หากจ่ายแล้วแต่ยอดยังไม่อัปเดต ให้ติดต่อร้านพร้อมเลขคำสั่งซื้อ'
+      }
+      setTimeout(poll, 3000)
+    }
+  }
   // A transaction counts as a purchase only after the backend confirms PAID.
   // Pending transfers, reservations and successful checkout submissions are not purchases.
   if (app?.dataset.paid === '1' && app.dataset.orderNumber) {

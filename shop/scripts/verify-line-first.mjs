@@ -22,14 +22,13 @@ const checks = [
   ['LINE CTA is globally visible in the header', layout.includes('header-line-link') && layout.includes('สั่งซื้อผ่าน LINE {primaryLineId}')],
   ['Footer keeps brand links secondary to LINE', layout.includes('เว็บไซต์หลัก AMPHON TRADING') && layout.includes('Facebook อำพล เทรดดิ้ง')],
   ['LINE-first stylesheet is loaded after storefront styles', layout.indexOf("'../styles/line-first.css'") > layout.indexOf("'../styles/storefront-human.css'")],
-  ['Product purchase markup promotes LINE first without JS reordering', product.includes('line-primary-purchase') && product.includes('สั่งซื้อผ่าน LINE {lineId}') && product.indexOf('line-primary-purchase') < product.indexOf('id="add-to-cart"')],
-  ['Existing product web-cart flow remains present', product.includes('id="add-to-cart"') && product.includes('href="/cart/"')],
-  ['Web purchase CTA is explicitly demoted, not removed', product.includes('web-purchase-secondary') && product.includes('ใส่ตะกร้า (ชำระผ่านเว็บ)') && product.includes('ไปตะกร้า / ชำระผ่านเว็บ')],
-  ['Homepage promotes LINE as the primary buying path', home.includes('สั่งซื้อผ่าน LINE {primaryLineId}') && home.includes('LINE เป็นช่องทางหลัก')],
+  ['Buy now before LINE',product.includes('/checkout/?buy=') && product.indexOf('v2-buy') < product.indexOf('v2-line') && product.includes('href={lineUrl}')],
+  ['Cart retained',product.includes('id="add-to-cart"') && product.includes('href="/cart/"')],
+  ['Home supports budget selection',home.includes('/choose/?max=')],
   ['Homepage shows current products before category browsing', home.includes('currentProducts') && home.includes('slice(0, 16)') && home.indexOf('id="latest-products"') < home.indexOf('id="shop-categories"')],
   ['Homepage connects official brand profiles in schema', home.includes('sameAs: [mainWebsiteUrl, facebookPageUrl]')],
-  ['Cart renders LINE before optional web checkout', cartActionBlock.includes('ซื้อ / สอบถามผ่าน LINE ${escapeHtml(lineId)}') && cartActionBlock.indexOf('button-line button-wide') < cartActionBlock.indexOf('${webCheckout}')],
-  ['PromptPay/card web checkout remains implemented', checkout.includes('promptPayEnabled') && checkout.includes('ชำระออนไลน์')],
+  ['Cart leads with checkout', cartActionBlock.includes('ซื้อ / สอบถามผ่าน LINE ${escapeHtml(lineId)}') && cartActionBlock.indexOf('button-line button-wide') > cartActionBlock.indexOf('${webCheckout}')],
+  ['PromptPay/card web checkout remains implemented', checkout.includes('promptPayEnabled') && checkout.includes('บัตรเครดิต / เดบิต')],
   ['LINE primary visual treatment exists', styles.includes('--line-green: #06c755') && styles.includes('.button-line')],
 ]
 
@@ -41,4 +40,4 @@ if (failed.length) {
   process.exit(1)
 }
 
-console.log('SHOP LINE-FIRST: PASS — LINE @webuy is primary; Facebook/main website are secondary trust links; web checkout remains available')
+console.log('SHOP V2: PASS — checkout and LINE')

@@ -63,7 +63,7 @@ for (const [name, source] of customerFacing) {
 
 const required = [
   ['home product intent', files.home.includes('สินค้าไอทีมือสองออนไลน์')],
-  ['home human storefront copy', files.home.includes('เลือกของมือสองไม่ควรต้องเดา') && files.home.includes('กำลังหาอะไรอยู่?')],
+  ['home human storefront copy', files.home.includes('ดูรูปจริง เช็กสเปกและตำหนิ') && files.home.includes('กำลังหาอะไรอยู่?')],
   ['category human guidance', files.category.includes('เลือกของที่เหมาะกับคุณ') && files.category.includes('ก่อนซื้อ ลองดู 3 จุดนี้')],
   ['evergreen customer eyebrow', files.evergreen.includes('เลือกซื้อสินค้ามือสอง')],
   ['evergreen live-stock heading', files.evergreen.includes('สินค้าที่พร้อมจำหน่าย')],
@@ -71,11 +71,11 @@ const required = [
   ['product customer code label', files.product.includes('รหัสสินค้า:')],
   ['product human trust copy', files.product.includes('ของชิ้นนี้เป็นยังไงบ้าง') && files.product.includes('ร้านเช็กอะไรไว้บ้าง')],
   ['product quick navigation', files.product.includes('href="#condition"') && files.product.includes('href="#specs"') && files.product.includes('href="#shipping"')],
-  ['product natural purchase microcopy', files.product.includes('ก่อนยืนยัน ร้านจะเช็กว่าสินค้ายังว่างให้อีกครั้ง')],
+  ['product natural purchase microcopy', files.product.includes('ระบบจะตรวจสต๊อกอีกครั้งก่อนชำระเงิน')],
   ['legacy product friendly failure', files.legacyProduct.includes('ไม่สามารถโหลดข้อมูลสินค้าได้')],
-  ['cart LINE-first CTA', files.cart.includes('ซื้อ / สอบถามผ่าน LINE') && files.cart.includes('ชำระผ่านเว็บ (บัตร / PromptPay)')],
+  ['cart web and LINE actions', files.cart.includes('ซื้อ / สอบถามผ่าน LINE') && files.cart.includes('ไปชำระเงิน')],
   ['cart customer product code', files.cart.includes('รหัสสินค้า ${escapeHtml(item.sku)}')],
-  ['checkout simple CTA', files.checkout.includes("submit.textContent = memberPolicyLoaded ? 'ยืนยันคำสั่งซื้อ'")],
+  ['checkout simple CTA', files.checkout.includes("label + ' ' + money(subtotal + fee())")],
   ['checkout member guidance', files.checkout.includes('เข้าสู่ระบบก่อนสั่งซื้อ')],
   ['account orders CTA', files.account.includes('ดูรายการสั่งซื้อ')],
   ['account current address guidance', files.account.includes('ระบบจะใช้ที่อยู่ที่คุณเลือกเมื่อสั่งซื้อสินค้าออนไลน์')],

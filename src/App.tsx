@@ -1,3 +1,4 @@
+import ShopConversion from './components/ShopConversion';
 import type { HoldUnit } from "./types/product";
 import { normalizeWarrantyDateInput } from './lib/warrantyDate';
 import { needsListingWork, sortPendingListingWork } from './lib/inventoryWorkQueue';
@@ -994,7 +995,10 @@ function App() {
         {tab === "orders" &&
           profile &&
           ["owner", "admin", "sales"].includes(profile.role) && (
-            <OrderManagement profile={profile} onBack={goBack} />
+            <>
+              {["owner", "admin"].includes(profile.role) && <ShopConversion />}
+              <OrderManagement profile={profile} onBack={goBack} />
+            </>
           )}
         {tab === "ai-buyer" &&
           profile &&
@@ -2797,6 +2801,12 @@ function ReviewStep({
         onChange={(value) => update({ title: value })}
         placeholder="ชื่อสินค้า"
       />
+      {(() => {
+        const cpu = String(draft.specs?.cpu || "").match(/\b(?:i[3579]-)?[1-9]\d{3,4}[a-z]{1,3}\b/i)?.[0];
+        const name = String(draft.title ?? suggestedTitle);
+        if (!cpu || !/ryzen|core|i[3579]-/i.test(name) || name.toLowerCase().includes(cpu.toLowerCase())) return null;
+        return <p role="status" className="form-hint">ตรวจชื่อรุ่นก่อนเผยแพร่ · สเปกระบุ CPU {cpu} แต่ไม่พบรหัสนี้ในชื่อสินค้า</p>;
+      })()}
       {draft.oneManaged ? (
         <section className="system-pricing-panel">
           <div className="system-pricing-head">

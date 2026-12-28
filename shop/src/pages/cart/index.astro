@@ -9,7 +9,7 @@ const apiBase = import.meta.env.PUBLIC_AMPHON_STORE_API?.trim().replace(/\/$/, '
 <BaseLayout title="ตะกร้าสินค้า | AMPHON SHOP" description="ตรวจสอบสินค้าในตะกร้าก่อนยืนยันคำสั่งซื้อ" canonicalPath="/cart/" robots="noindex,follow">
   <section class="section checkout-shell">
     <div class="container narrow-container">
-      <div class="section-head"><div><div class="eyebrow">ตะกร้าสินค้า</div><h1 class="checkout-title">ตรวจสอบสินค้าก่อนสั่งซื้อ</h1><p class="muted">แนะนำทัก LINE {primaryLineId} ให้ร้านเช็กสถานะก่อนชำระ ส่วน Checkout บนเว็บยังใช้ได้เป็นทางเลือกครับ</p></div><a class="button button-secondary" href="/">เลือกสินค้าเพิ่ม</a></div>
+      <div class="section-head"><div><div class="eyebrow">ตะกร้าสินค้า</div><h1 class="checkout-title">ตรวจสอบสินค้าก่อนสั่งซื้อ</h1><p class="muted">ตรวจสอบรายการและเลือกวิธีชำระเงินในขั้นถัดไป</p></div><a class="button button-secondary" href="/">เลือกสินค้าเพิ่ม</a></div>
       <div id="cart-app" class="panel cart-panel" data-api={apiBase} data-checkout={checkoutEnabled ? '1' : '0'} data-line-url={primaryLineUrl} data-line-id={primaryLineId}>
         <p class="muted">กำลังตรวจสอบสถานะสินค้า...</p>
       </div>
@@ -45,7 +45,7 @@ const apiBase = import.meta.env.PUBLIC_AMPHON_STORE_API?.trim().replace(/\/$/, '
       const total = available.reduce((sum: number, item: any) => sum + Number(item.price || 0), 0)
       const availableSkus = available.map((item: any) => item.sku).filter(Boolean).join(', ')
       const webCheckout = checkoutEnabled && available.length === products.length
-        ? '<a class="button button-secondary button-wide web-purchase-secondary" href="/checkout/">ชำระผ่านเว็บ (บัตร / PromptPay)</a>'
+        ? '<a class="button button-primary button-wide" href="/checkout/">ไปชำระเงิน</a>'
         : '<div class="notice">Checkout บนเว็บยังใช้ไม่ได้กับรายการนี้ แต่สามารถทัก LINE ให้ร้านตรวจสอบและสั่งซื้อได้ครับ</div>'
       app.innerHTML = `<div class="cart-list">${products.map((item: any) => item.missing ? `
         <div class="cart-row unavailable"><div><strong>${escapeHtml(item.sku)}</strong><small>สินค้ารายการนี้ไม่พร้อมจำหน่ายแล้ว</small></div><button data-remove="${escapeHtml(item.sku)}">ลบ</button></div>` : `
@@ -57,9 +57,9 @@ const apiBase = import.meta.env.PUBLIC_AMPHON_STORE_API?.trim().replace(/\/$/, '
         <div class="cart-summary"><div><span>รวมสินค้าที่พร้อมสั่งซื้อ</span><strong>${money(total)}</strong></div><small>ค่าจัดส่งจะแสดงใน Checkout หากเลือกชำระผ่านเว็บ</small></div>
         ${products.some((item: any) => item.missing || !isSellable(item)) ? '<div class="notice">มีสินค้าบางรายการไม่พร้อมสั่งซื้อ กรุณาให้ร้านเช็กสถานะทาง LINE ก่อนครับ</div>' : ''}
         <div class="cart-channel-actions">
-          <a class="button button-line button-wide" href="${escapeHtml(lineUrl)}" target="_blank" rel="nofollow noopener">ซื้อ / สอบถามผ่าน LINE ${escapeHtml(lineId)}</a>
-          <p class="cart-channel-note">ช่องทางหลักของร้าน — ส่งรหัสสินค้า <strong>${escapeHtml(availableSkus || skus.join(', '))}</strong> ให้ร้านเช็กของและคุยรายละเอียดก่อนชำระได้ครับ</p>
           ${webCheckout}
+          <a class="button button-line button-wide" href="${escapeHtml(lineUrl)}" target="_blank" rel="nofollow noopener">ซื้อ / สอบถามผ่าน LINE ${escapeHtml(lineId)}</a>
+          <p class="cart-channel-note">ส่งรหัสสินค้า <strong>${escapeHtml(availableSkus || skus.join(', '))}</strong> ให้ร้านเช็กของและคุยรายละเอียดก่อนชำระได้ครับ</p>
         </div>`
       app.querySelectorAll('[data-remove]').forEach((button) => button.addEventListener('click', () => { removeCartSku((button as HTMLElement).dataset.remove || ''); void render() }))
     }

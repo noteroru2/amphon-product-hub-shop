@@ -9,7 +9,7 @@ export interface CheckoutMemberState {
 }
 
 export async function loadCheckoutMemberState(): Promise<CheckoutMemberState> {
-  const session = await getValidCustomerSession().catch(() => null)
+  const session = await getValidCustomerSession()
   if (!session?.access_token) {
     return { authenticated: false, profile: null, addresses: [], defaultAddress: null }
   }

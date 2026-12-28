@@ -833,12 +833,13 @@ function minorAmount(value: number | string) {
   return Math.round(Number(value || 0) * 100)
 }
 
-async function stripeRequest(env: Env, path: string, form: URLSearchParams) {
+async function stripeRequest(env: Env, path: string, form: URLSearchParams, requestKey?: string) {
   if (!env.STRIPE_SECRET_KEY) throw new Error('STRIPE_NOT_CONFIGURED')
   const response = await fetch(`https://api.stripe.com/v1/${path.replace(/^\/+/, '')}`, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+      ...(requestKey ? { 'Idempotency-Key': requestKey } : {}),
       'content-type': 'application/x-www-form-urlencoded',
     },
     body: form.toString(),
@@ -905,7 +906,7 @@ async function createStripeCheckoutSession(env: Env, orderId: string, shop62Mode
     form.set(`line_items[${index}][quantity]`, '1')
   }
 
-  const session = await stripeRequest(env, 'checkout/sessions', form)
+  const session = await stripeRequest(env, 'checkout/sessions', form, 'shop-order-' + order.id)
   if (!session?.id || !session?.url) throw new Error('STRIPE_SESSION_INVALID')
   await serviceRest(env, 'rpc/attach_commerce_gateway_checkout', {
     method: 'POST',
@@ -1207,6 +1208,11 @@ async function createPublicCheckout(request: Request, env: Env) {
     invoiceAddress: cleanCheckoutText(body.invoiceAddress, 500),
     invoiceEmail: cleanCheckoutText(body.invoiceEmail, 180).toLowerCase(),
   }
+  const rail = body.providerMethod ?? 'AUTO'
+  if (payload.paymentMethod === 'STRIPE' && (!settings.stripe_enabled || !['AUTO','CARD','PROMPTPAY'].includes(rail)
+      || (rail === 'PROMPTPAY' && !settings.stripe_promptpay_enabled))) {
+    return storeJson({ error: 'วิธีชำระเงินนี้ไม่พร้อม กรุณาเลือกใหม่' }, 400, 'no-store')
+  }
   if (!one4SystemStockEnabled(env)) {
     return storeJson({ error: 'ระบบสำรองสินค้ากลางยังไม่เปิดใช้งาน', code: 'ONE4_SYSTEM_STOCK_DISABLED' }, 503, 'no-store')
   }
@@ -1256,27 +1262,20 @@ async function createPublicCheckout(request: Request, env: Env) {
     throw error
   }
 
-  if (payload.paymentMethod === 'STRIPE') {
-    try {
-      const gateway = await createStripeCheckoutSession(env, String(result?.orderId || result?.order_id || ''))
-      result.checkoutUrl = gateway.url
-    } catch (error) {
-      const orderId = String(result?.orderId || result?.order_id || '')
-      if (orderId) {
-        await serviceRest(env, 'rpc/cancel_commerce_gateway_order', {
-          method: 'POST',
-          body: JSON.stringify({
-            target_order_id: orderId,
-            reason: error instanceof Error ? error.message.slice(0, 280) : 'Stripe Checkout create failed',
-          }),
-        }).catch(() => undefined)
+  // Replayed orders must never start a second payment or release an existing hold.
+  if (result?.paymentMethod === 'STRIPE' && result.paymentStatus === 'UNPAID'
+      && result.orderStatus === 'AWAITING_PAYMENT') {
+    if (result.providerCheckoutUrl) result.checkoutUrl = result.providerCheckoutUrl
+    else {
+      try {
+        const gateway = await createStripeCheckoutSession(env, String(result.orderId), rail)
+        result.checkoutUrl = gateway.url
+      } catch (error) {
+        // Network failure after Stripe accepted the request is ambiguous. Keep the
+        // reservation until reconciliation/expiry; retry with the same order key.
+        console.error('SHOP_GATEWAY_PENDING', String(result.orderId), String(error).split(':')[1]?.slice(0,3))
+        return storeJson({ error: 'กำลังตรวจสอบการชำระเงิน กรุณาลองรายการเดิมอีกครั้ง', code: 'GATEWAY_PENDING' }, 503, 'no-store')
       }
-      await releaseOne4SystemStock(env, {
-        checkoutIdempotencyKey: String(payload.idempotencyKey),
-        skus,
-        reason: 'STRIPE_SESSION_CREATE_FAILED',
-      }).catch((releaseError) => console.error('ONE4_SYSTEM_RELEASE_AFTER_STRIPE_ERROR:', releaseError))
-      throw error
     }
   }
 
@@ -1379,6 +1378,15 @@ async function handleStoreRoutes(request: Request, env: Env, url: URL): Promise<
   if (!url.pathname.startsWith('/store')) return null
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: storeCorsHeaders() })
 
+  if (request.method === 'POST' && url.pathname === '/store/event') {
+    const origin = request.headers.get('origin')
+    if (origin !== 'https://shop.amphon.co.th') return storeJson({},403,'no-store')
+    const [kind,screen,method] = (await request.text()).split('|')
+    if (!['view_item','select_item','add_to_cart','begin_checkout','line_click','login_start','login_success','add_payment_info','checkout_error','payment_cancel','buy_now'].includes(kind)
+        || !['mobile','desktop'].includes(screen) || !['CARD','PROMPTPAY','OTHER'].includes(method)) return storeJson({},400,'no-store')
+    await serviceRest(env,'rpc/shop_count_event',{method:'POST',body:JSON.stringify({kind,screen,method})})
+    return storeJson({ok:true},200,'no-store')
+  }
   if (request.method === 'POST' && url.pathname === '/store/checkout') {
     return createPublicCheckout(request, env)
   }

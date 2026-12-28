@@ -3,6 +3,7 @@ import type { StoreProduct } from '../lib/store-api'
 import { formatPrice, productPath } from '../lib/seo'
 import { productImageSeoText } from '../lib/product-trust'
 
+import { groupPublicSpecs } from '../lib/product-trust'
 interface Props { product: StoreProduct; priority?: boolean }
 const { product, priority = false } = Astro.props
 const cover = [...product.images].sort((a, b) => Number(b.isCover) - Number(a.isCover) || a.sortOrder - b.sortOrder)[0]
@@ -23,11 +24,12 @@ const cover = [...product.images].sort((a, b) => Number(b.isCover) - Number(a.is
       <span class="product-image-count">รูปจริง {product.images.length} รูป</span>
     </div>
     <h3 class="product-title">{product.title}</h3>
+    <div class="v2-key">{groupPublicSpecs(product).core.slice(0,3).map(([,v])=>v).join(' · ')}</div>
     <div class="product-meta">
       {[product.brand, product.model, product.conditionPercent ? `สภาพ ${product.conditionPercent}%` : null].filter(Boolean).join(' • ')}
     </div>
     <div class="product-sku">รหัสสินค้า {product.sku}</div>
     <div class="product-price">{product.availability === 'out_of_stock' && <small>ราคาล่าสุด </small>}{formatPrice(product.price)}</div>
-    <span class="product-card-cta">{product.availability === 'out_of_stock' ? 'ดูสเปกและสินค้าที่ใกล้เคียง →' : product.availability === 'reserved' ? 'ดูรายละเอียดสินค้าที่จองแล้ว →' : 'ดูรายละเอียด • ซื้อผ่าน LINE ได้ →'}</span>
+    <span class="product-card-cta">{product.availability === 'out_of_stock' ? 'ดูสเปกและสินค้าที่ใกล้เคียง →' : product.availability === 'reserved' ? 'ดูรายละเอียดสินค้าที่จองแล้ว →' : 'ดูสเปกและสั่งซื้อ →'}</span>
   </div>
 </a>
