@@ -67,7 +67,7 @@ async function authFetch(path: string, init: RequestInit = {}) {
   const data = (await response.json().catch(() => ({}))) as AuthResponse
   if (!response.ok) {
     const message = data.msg || data.message || data.error_description || data.error || `Auth ${response.status}`
-    throw new Error(String(message))
+    throw Object.assign(new Error(String(message)), { status: response.status, code: (data as any).error_code })
   }
   return data
 }
@@ -110,20 +110,37 @@ export function readCustomerSession(): CustomerAuthSession | null {
   }
 }
 
-export async function refreshCustomerSession() {
-  const current = readCustomerSession()
-  if (!current?.refresh_token) return null
-  try {
-    const data = await authFetch('/token?grant_type=refresh_token', {
-      method: 'POST',
-      headers: headers(),
-      body: JSON.stringify({ refresh_token: current.refresh_token }),
-    })
-    return saveCustomerSession(data)
-  } catch (error) {
-    clearCustomerSession()
-    throw error
+let pendingRefresh: Promise<CustomerAuthSession | null> | undefined
+
+export function refreshCustomerSession() {
+  if (pendingRefresh) return pendingRefresh
+  const refresh = async () => {
+    // Re-read inside the browser lock. A different tab may already have rotated the token.
+    const current = readCustomerSession()
+    if (!current?.refresh_token) return null
+    if (current.expires_at > Date.now() / 1000 + 60) return current
+    try {
+      const data = await authFetch('/token?grant_type=refresh_token', {
+        method: 'POST', headers: headers(), body: JSON.stringify({ refresh_token: current.refresh_token }),
+      })
+      const latest = readCustomerSession()
+      if (latest?.refresh_token !== current.refresh_token) return latest
+      const saved = saveCustomerSession(data)
+      if (!saved) throw new Error('ตรวจสอบบัญชีไม่ได้ชั่วคราว กรุณาลองใหม่')
+      return saved
+    } catch (error: any) {
+      const latest = readCustomerSession()
+      if (latest?.refresh_token !== current.refresh_token) return latest
+      if ([400,401,403].includes(error.status) && ['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','user_banned'].includes(error.code)) {
+        clearCustomerSession()
+        return null
+      }
+      throw error
+    }
   }
+  pendingRefresh = (async () => navigator.locks ? await navigator.locks.request('amphon-shop-auth', refresh) : await refresh())()
+    .finally(() => { pendingRefresh = undefined })
+  return pendingRefresh
 }
 
 export async function getValidCustomerSession() {
@@ -143,10 +160,12 @@ export async function getCustomerUser() {
       headers: headers(session.access_token),
     })
     const user = data as unknown as CustomerAuthUser
+    if (readCustomerSession()?.access_token !== session.access_token) return null
     saveCustomerSession({ ...session, user })
     return user
-  } catch {
-    clearCustomerSession()
+  } catch (error: any) {
+    if (error.status !== 401 && error.code !== "user_banned") throw error
+    if (readCustomerSession()?.access_token === session.access_token) clearCustomerSession()
     return null
   }
 }

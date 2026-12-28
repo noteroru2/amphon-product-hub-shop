@@ -350,18 +350,14 @@ if (product && evidence?.hasProductEvidence) {
           <h1 class="product-h1">{product.title}</h1>
           <div class="muted">รหัสสินค้า: {product.sku}</div>
 
-          {(modelPage || seriesPage || brandPage) && <div class="chips taxonomy-links">
-            {modelPage && <a class="button button-secondary" href={modelPage.canonicalPath}>ดูสินค้ารุ่น {modelPage.model?.name}</a>}
-            {!modelPage && seriesPage && <a class="button button-secondary" href={seriesPage.canonicalPath}>ดูซีรีส์ {seriesPage.series?.name}</a>}
-            {!modelPage && !seriesPage && brandPage && <a class="button button-secondary" href={brandPage.canonicalPath}>ดู {brandPage.brand.name} มือสอง</a>}
-          </div>}
-
-          {matchingSpecPages.length > 0 && <div class="chips taxonomy-links spec-taxonomy-links" aria-label="ดูสินค้าสเปกเดียวกัน">
-            {matchingSpecPages.map((page) => <a class="button button-secondary" href={page.canonicalPath}>ดู {page.label} มือสอง</a>)}
-          </div>}
-
           <div class="price-large">{product.availability === 'out_of_stock' && <span class="muted">ราคาล่าสุด </span>}{formatPrice(product.price)}</div>
 
+          {groups.core.length > 0 && <dl class="v2-specs">
+            {groups.core.slice(0,6).map(([key,value]) => <div><dt>{key}</dt><dd>{value}</dd></div>)}
+          </dl>}
+          {product.defects && <p class="v2-defect"><strong>สภาพและตำหนิ</strong> {product.defects}</p>}
+          <div class="v2-tools"><button type="button" data-save-sku={product.sku}>♡ เก็บไว้ดู</button>
+          <a href={`/choose/?compare=${encodeURIComponent(product.sku)}`}>เทียบรุ่น</a></div>
           <div class="trust-summary-grid" aria-label="สรุปข้อมูลสินค้า">
             <div><span>สภาพ</span><strong>{product.conditionPercent !== null && product.conditionPercent !== undefined ? `${product.conditionPercent}%` : 'ดูด้านล่าง'}</strong></div>
             <div><span>รูปจริง</span><strong>{evidence?.imageCount || 0} รูป</strong></div>
@@ -378,25 +374,31 @@ if (product && evidence?.hasProductEvidence) {
 
           {product.availability === 'available' && (
             <div class="purchase-actions" aria-label="ช่องทางสั่งซื้อสินค้า">
-              <a class="button button-line button-wide line-primary-purchase" href={lineUrl} rel="nofollow noopener" target="_blank">
-                สั่งซื้อผ่าน LINE {lineId}
-              </a>
-              <p class="line-purchase-note">
-                ช่องทางหลักของร้าน — ทัก LINE แล้วแจ้งรหัสสินค้า <strong>{product.sku}</strong> เพื่อให้ร้านเช็กสถานะและตอบรายละเอียดก่อนชำระ
-              </p>
               {settings?.purchaseEnabled ? (
                 <>
+                  <a class="button button-primary v2-buy" href={`/checkout/?buy=${encodeURIComponent(product.sku)}`}>ซื้อเลย</a>
                   <button id="add-to-cart" class="button button-secondary button-wide web-purchase-secondary" type="button" data-sku={product.sku} aria-label="ใส่ตะกร้า (ชำระผ่านเว็บ)">ใส่ตะกร้า</button>
                   <a class="button button-secondary button-wide web-purchase-secondary" href="/cart/">ไปตะกร้า / ชำระผ่านเว็บ</a>
-                  <p id="cart-message" class="microcopy">การชำระผ่านเว็บเป็นทางเลือก ก่อนยืนยัน ร้านจะเช็กว่าสินค้ายังว่างให้อีกครั้ง</p>
+                  <p id="cart-message" class="microcopy">ระบบจะตรวจสต๊อกอีกครั้งก่อนชำระเงิน</p>
                 </>
               ) : (
                 <>
                   {phoneHref && <a class="button button-secondary button-wide" href={phoneHref}>โทรถามร้าน</a>}
                 </>
               )}
+              <a class="button v2-line" href={lineUrl} aria-label={`สอบถามผ่าน LINE ${lineId}`} rel="nofollow noopener" target="_blank">LINE</a>
             </div>
           )}
+
+          {(modelPage || seriesPage || brandPage) && <div class="chips taxonomy-links">
+            {modelPage && <a class="button button-secondary" href={modelPage.canonicalPath}>ดูสินค้ารุ่น {modelPage.model?.name}</a>}
+            {!modelPage && seriesPage && <a class="button button-secondary" href={seriesPage.canonicalPath}>ดูซีรีส์ {seriesPage.series?.name}</a>}
+            {!modelPage && !seriesPage && brandPage && <a class="button button-secondary" href={brandPage.canonicalPath}>ดู {brandPage.brand.name} มือสอง</a>}
+          </div>}
+
+          {matchingSpecPages.length > 0 && <div class="chips taxonomy-links spec-taxonomy-links" aria-label="ดูสินค้าสเปกเดียวกัน">
+            {matchingSpecPages.map((page) => <a class="button button-secondary" href={page.canonicalPath}>ดู {page.label} มือสอง</a>)}
+          </div>}
 
           {product.availability === 'reserved' && <div class="notice"><strong>มีลูกค้าจองชิ้นนี้ไว้แล้ว</strong><br />ตอนนี้ยังกดสั่งไม่ได้ หากหลุดจองสถานะจะอัปเดตบนหน้านี้ครับ</div>}
           {product.availability === 'out_of_stock' && <div class="notice"><strong>สินค้าหมด</strong><br />สินค้าชิ้นนี้ขายแล้ว เก็บรูป สเปก และข้อมูลสภาพไว้ให้ดูประกอบการเลือกซื้อครับ
@@ -480,7 +482,7 @@ if (product && evidence?.hasProductEvidence) {
             <div class="panel product-evidence-panel">
               <div class="section-head">
                 <div>
-                  <div class="eyebrow">PRODUCT EVIDENCE</div>
+                  <div class="eyebrow">AMPHON CHECKED</div>
                   <h2 id="product-evidence-title">ผลตรวจเครื่องจริงของ {product.title}</h2>
                 </div>
                 <p class="muted trust-intro">ข้อมูลด้านล่างมาจากผลตรวจและข้อมูลที่บันทึกไว้กับสินค้ารหัส {product.sku} โดยตรง ช่องที่ไม่ได้ตรวจจะไม่ถูกสรุปว่า “ปกติ” แทน</p>

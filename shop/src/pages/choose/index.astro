@@ -1,0 +1,71 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro'
+import ProductCard from '../../components/ProductCard.astro'
+import {getAllStoreProducts, type StoreProduct} from '../../lib/store-api'
+import {groupPublicSpecs} from '../../lib/product-trust'
+import {formatPrice, productPath} from '../../lib/seo'
+Astro.response.headers.set('Cache-Control','no-store')
+const q=Astro.url.searchParams
+let stock: StoreProduct[]=[]
+try {
+  stock=(await getAllStoreProducts()).filter(p=>p.status==='published' && p.availability==='available' && p.price>0)
+} catch { Astro.response.status=503 }
+const saved=q.has('saved')
+const ids=[...new Set(q.getAll('compare'))].slice(0,3)
+const compare=stock.filter(p=>ids.includes(p.sku)).map(p=>({...p, rows:new Map(groupPublicSpecs(p).core)}))
+const keys=[...new Set(compare.flatMap(p=>[...p.rows.keys()]))]
+const products=stock.filter(p=>p.price>=Number(q.get('min')||0) && p.price<=Number(q.get('max')||Infinity)
+  && (!q.get('brand')||p.brand===q.get('brand'))
+  && (!q.get('category')||p.category===q.get('category'))
+  && (!q.has('warranty')||Date.parse(p.warrantyUntil||'')>=Date.now())
+  && (q.get('spec')||'').toLowerCase().split(/\s+/).every(word=>[p.title,p.sku,...groupPublicSpecs(p).core.flat()].join(' ').toLowerCase().includes(word)))
+if(q.get('sort')==='low') products.sort((a,b)=>a.price-b.price)
+if(q.get('sort')==='high') products.sort((a,b)=>b.price-a.price)
+---
+<BaseLayout title="เลือกสเปกและเทียบสินค้า | AMPHON SHOP" description="เปรียบเทียบสินค้าพร้อมขายตามงบและสเปก" canonicalPath="/choose/" robots="noindex,follow">
+<section class="container section">
+  <h1>{saved?'รายการโปรดที่พร้อมขาย':'เลือกสเปกและเทียบสินค้า'}</h1>
+  <form class="v2-filter" method="get">
+    {saved && <input type="hidden" name="saved" value="1"/>}
+    {ids.map(id=><input type="hidden" name="compare" value={id}/>)}
+    {(['category','brand'] as const).map(key=><label>{key==='category'?'ประเภท':'ยี่ห้อ'}<select name={key}><option value="">ทั้งหมด</option>
+      {[...new Set(stock.map(p=>p[key]).filter(Boolean))].sort().map(v=><option selected={q.get(key)===v} value={v||''}>{v}</option>)}
+    </select></label>)}
+    <label>รุ่น / CPU / GPU / RAM / SSD / จอ<input type="search" name="spec" value={q.get('spec')} placeholder="เช่น RTX 3050 144Hz" maxlength="80"/></label>
+    <label>ราคาต่ำสุด<input name="min" type="number" min="0" value={q.get('min')}/></label>
+    <label>ราคาสูงสุด<input name="max" type="number" min="0" value={q.get('max')}/></label>
+    <label>เรียงตาม<select name="sort"><option value="">เข้าใหม่</option><option value="low" selected={q.get('sort')==='low'}>ราคาต่ำสุด</option><option value="high" selected={q.get('sort')==='high'}>ราคาสูงสุด</option></select></label>
+    <label><input type="checkbox" name="warranty" checked={q.has('warranty')}/> มีวันประกันคงเหลือ</label>
+    <button class="button button-primary">กรองสินค้า</button><a href="/choose/">ล้างตัวกรอง</a>
+  </form>
+  {compare.length>0 && <div class="v2-table"><table><caption>เทียบสินค้า · เลือกได้สูงสุด 3 ชิ้น</caption>
+    <thead><tr><th>รุ่น</th>{compare.map(p=><th><a href={productPath(p)}>{p.title}</a></th>)}</tr></thead>
+    <tbody><tr><th>ราคา</th>{compare.map(p=><td>{formatPrice(p.price)}</td>)}</tr>
+    {keys.map(key=><tr><th>{key}</th>{compare.map(p=><td>{p.rows.get(key)||'—'}</td>)}</tr>)}
+    <tr><th>ตำหนิ</th>{compare.map(p=><td>{p.defects||'ไม่ระบุ'}</td>)}</tr></tbody></table></div>}
+  <p id="matches" role="status">{Astro.response.status===503?'โหลดสต๊อกไม่สำเร็จ กรุณาลองอีกครั้ง':products.length+' รายการพร้อมขาย'}</p>
+  <div class="product-grid">{products.map(p=><article data-choice={p.sku} hidden={saved}>
+    <ProductCard product={p}/><div class="v2-tools"><button data-save-sku={p.sku}>เก็บไว้ดู</button>
+    <button data-compare={p.sku} aria-pressed={ids.includes(p.sku)}>{ids.includes(p.sku)?'เอาออก':'เทียบรุ่น'}</button></div>
+  </article>)}</div>
+</section>
+</BaseLayout>
+<script>
+const q=new URLSearchParams(location.search)
+if(q.has('saved')){
+  let n=0
+  document.querySelectorAll<HTMLElement>('[data-choice]').forEach(card=>{
+    card.hidden=!localStorage.getItem('favorite:'+card.dataset.choice)
+    if(!card.hidden)n++
+  })
+  const matches=document.getElementById('matches')
+  if(matches)matches.textContent=n+' รายการที่บันทึกไว้ในเครื่องนี้และพร้อมขาย'
+}
+document.querySelectorAll<HTMLButtonElement>('[data-compare]').forEach(b=>b.onclick=()=>{
+  const id=b.dataset.compare!
+  if(q.getAll('compare').includes(id))q.delete('compare',id)
+  else if(q.getAll('compare').length<3)q.append('compare',id)
+  else return alert('เลือกได้สูงสุด 3 ชิ้น กรุณาเอารุ่นเดิมออกก่อน')
+  location.search=q.toString()
+})
+</script>

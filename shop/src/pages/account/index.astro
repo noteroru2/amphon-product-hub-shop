@@ -268,7 +268,14 @@ import '../../styles/auth.css'
     userBox.hidden = false
     try { await loadCustomerData() }
     catch (error) { showMessage(profileMessage, friendlyCustomerDataError(error), 'error') }
-  }).catch(() => { loading.hidden = true; guest.hidden = false })
+  }).catch(() => {
+    loading.hidden = false
+    loading.textContent = 'เชื่อมต่อบัญชีไม่ได้ชั่วคราว '
+    const retry = document.createElement('button')
+    retry.textContent = 'ลองอีกครั้ง'
+    retry.onclick = () => location.reload()
+    loading.append(retry)
+  })
 
   googleButton.addEventListener('click', async () => {
     hideMessage(linkMessage)

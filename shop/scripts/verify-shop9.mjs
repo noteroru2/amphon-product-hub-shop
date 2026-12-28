@@ -21,7 +21,7 @@ const checks = [
   ['Stripe webhook handles asynchronous PromptPay success', worker.includes('checkout.session.async_payment_succeeded')],
   ['Stripe webhook handles PaymentIntent success', worker.includes('payment_intent.succeeded')],
   ['Stripe webhook verifies signatures', worker.includes('verifyStripeSignature') && worker.includes('STRIPE_WEBHOOK_SECRET')],
-  ['checkout visibly advertises PromptPay only when enabled', checkout.includes("settings?.checkout?.promptPayEnabled ? '(บัตร / PromptPay)' : '(บัตร)'")],
+  ['checkout visibly advertises PromptPay only when enabled', checkout.includes('settings?.checkout?.stripeEnabled && settings?.checkout?.promptPayEnabled') && checkout.includes('value="PROMPTPAY"') && checkout.includes('payload.providerMethod')],
   ['store API client exposes PromptPay setting', storeApi.includes('promptPayEnabled')],
   ['activation migration enables PromptPay', migration.includes('stripe_promptpay_enabled = true')],
   ['activation migration requires purchase enabled', migration.includes('SHOP9_PURCHASE_MUST_BE_ENABLED')],
