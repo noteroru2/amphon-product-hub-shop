@@ -24,3 +24,15 @@ Keep PUBLIC_SHOP_LINE_LOGIN unset until verified. Use a LINE Login web channel i
 - Scopes openid profile. Verify sub mapping and optional email support.
 
 Build staging with PUBLIC_SHOP_LINE_LOGIN=true and explicit staging Supabase URL and publishable key. Verify consent, refusal, missing tokens, logout, refresh, login from checkout with cart retained, and Google regression. Confirm accounts without verified email can check out as guests and cannot see other purchase histories. Do not infer account ownership from display name or unverified email. Verify handling of email-less profiles before release. Repeat provider setup with production callbacks before enabling the flag in the production build. Roll back by unsetting it and rebuilding.
+
+## 2026-12-28 provider check
+
+Amphon Trading Stripe Test Mode, hosted Payment Link, THB 100 per attempt. The link was deactivated after testing.
+
+- Declined test card displayed an error. Retrying with a success fixture completed checkout.
+- 3D Secure 2 failure displayed an authentication error. A new challenge completed successfully.
+- Simulated PromptPay scan and authorization completed. A separate expired test QR showed an expiry message.
+- Dashboard showed three payments totaling THB 300 in test mode. No live payment was initiated.
+- Apple Pay enabled in test settings. Both hosted Stripe domains active. No wallet charge verified. Google Pay remains off by owner request.
+
+This verifies provider behavior only. Shop session creation, real webhook delivery to staging, persistence, and stock still need separate acceptance.
