@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
+  "account_id": "2382f4589cd2452e9e3b7b83c25d4fc0",
   "name": "amphon-product-hub",
   "main": "workers/seo-connector-proxy.ts",
   "compatibility_date": "2026-09-13",
