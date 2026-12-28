@@ -18,7 +18,7 @@ const cover = [...product.images].sort((a, b) => Number(b.isCover) - Number(a.is
   <div class="product-body">
     <div class="product-card-topline">
       <span class:list={['badge', product.availability === 'reserved' && 'badge-reserved', product.availability === 'out_of_stock' && 'badge-out-of-stock']}>
-        {product.availability === 'out_of_stock' ? 'สินค้าหมด' : product.availability === 'reserved' ? 'มีคนจองแล้ว' : 'พร้อมขาย'}
+        {product.availability === 'out_of_stock' ? 'สินค้าหมด' : product.availability === 'reserved' ? 'จองแล้ว' : 'พร้อมขาย'}
       </span>
       <span class="product-image-count">รูปจริง {product.images.length} รูป</span>
     </div>

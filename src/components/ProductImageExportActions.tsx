@@ -6,7 +6,7 @@ import { downloadProductZip } from '../lib/sales'
 import { downloadSingleProductImage, orderedRemoteProductImages } from '../lib/productImageExport'
 
 export function ProductImageExportControls({ draft, imageExport, compact = false }: { draft: ProductDraft; imageExport: ProductImageExportController; compact?: boolean }) {
-  const [busy, setBusy] = useState<'share' | 'zip' | 'single' | null>(null)
+  const [busy, setBusy] = useState<'files' | 'share' | 'zip' | 'single' | null>(null)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
   const images = orderedRemoteProductImages(draft.images)
   const disabled = busy !== null || imageExport.status === 'preparing' || imageExport.status === 'empty'
@@ -43,6 +43,26 @@ export function ProductImageExportControls({ draft, imageExport, compact = false
       setActionMessage('สร้าง ZIP รูปต้นฉบับพร้อมคอนเทนต์แล้ว')
     } catch (error) {
       setActionMessage(error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function downloadFiles() {
+    setBusy('files')
+    const failed: number[] = []
+    try {
+      for (let i = 0; i < images.length; i++) {
+        setActionMessage(`กำลังส่งรูป ${i + 1}/${images.length} · หากเบราว์เซอร์ถาม ให้เลือกอนุญาตดาวน์โหลดหลายไฟล์`)
+        try {
+          await downloadSingleProductImage(draft, i)
+        } catch {
+          failed.push(i + 1)
+        }
+        if (i + 1 < images.length) await new Promise(resolve => window.setTimeout(resolve, 350))
+      }
+      setActionMessage(`ส่งคำขอดาวน์โหลด ${images.length - failed.length}/${images.length} รูป · ตรวจสอบไฟล์ที่ดาวน์โหลดและอนุญาตหลายไฟล์หากถูกบล็อก` +
+        (failed.length ? ` · โหลดไม่สำเร็จ กรุณาลองทีละรูปหมายเลข ${failed.join(', ')}` : ''))
     } finally {
       setBusy(null)
     }
@@ -87,6 +107,10 @@ export function ProductImageExportControls({ draft, imageExport, compact = false
       <span>{primaryLabel}</span>
     </button>
     {imageExport.status !== 'fallback' && imageExport.status !== 'empty' && <button type="button" className="image-export-fallback" onClick={() => void downloadZip()} disabled={busy !== null || imageExport.status === 'preparing'}><Download size={17}/>ดาวน์โหลด ZIP</button>}
+    {!!images.length && <button type="button" className="image-export-fallback separate-files"
+      onClick={() => void downloadFiles()} disabled={disabled}>
+      <ImageDown size={17}/>ดาวน์โหลดรูปทั้งหมดแบบแยกไฟล์ (PC) · {images.length} รูป
+    </button>}
     <div className="image-export-status" aria-live="polite">{actionMessage || imageExport.message}</div>
     {!!images.length && <details className="individual-image-downloads">
       <summary><ImageDown size={16}/>ดาวน์โหลดทีละรูป</summary>

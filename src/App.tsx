@@ -1,3 +1,4 @@
+import type { HoldUnit } from "./types/product";
 import { normalizeWarrantyDateInput } from './lib/warrantyDate';
 import { needsListingWork, sortPendingListingWork } from './lib/inventoryWorkQueue';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -96,6 +97,7 @@ import {
   listProducts,
   loadProfile,
   quickChangeProductStatus,
+  toggleHubHold,
   removeRealtimeChannel,
   resetEmployeePassword,
   saveProduct,
@@ -527,12 +529,13 @@ function App() {
       if (product.status === "sold") return false;
       const matchStatus =
         statusFilter === "all" ||
-        (statusFilter === "needs_details" ? isIncompleteProductDraft(product) : product.status === statusFilter);
+        (statusFilter === "needs_details" ? isIncompleteProductDraft(product) : statusFilter === "reserved" ? hasReservation(product) : product.status === statusFilter && !fullyReserved(product));
       if (!matchStatus) return false;
       if (!q) return true;
       return [
         product.title,
         product.sku,
+        ...(product.holdUnits ?? []).map(unit => unit.sku),
         product.serialNumber || "",
         product.brand || "",
         product.model || "",
@@ -853,6 +856,24 @@ function App() {
     }
   }
 
+  async function changeHold(unit: HoldUnit) {
+    if (saving || !profile) return;
+    const action = unit.hold ? "ยกเลิกจองใน Hub" : "จองสินค้า";
+    if (!window.confirm(`ยืนยัน${action} ${unit.sku} หรือไม่?`)) return;
+    setSaving(true);
+    try {
+      await toggleHubHold(unit);
+      setNotice(`${unit.sku} · ${unit.hold ? "ยกเลิกจองใน Hub แล้ว" : "จองแล้ว"}`);
+      await refreshInventory(profile);
+    } catch (error) {
+      await refreshInventory(profile);
+      setBackendError(/HUB_HOLD_CHANGED|PRODUCT_UNAVAILABLE/.test(errorMessage(error))
+        ? "สถานะสินค้าเปลี่ยนแล้ว กรุณาตรวจสอบก่อนทำรายการอีกครั้ง" : errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function quickStatusCurrent(nextStatus: ProductStatus) {
     if (!profile || !draft.remoteProductId || saving) return;
     const product = products.find((item) => item.id === draft.remoteProductId);
@@ -923,6 +944,7 @@ function App() {
         )}
         {tab === "home" && profile && (
           <HomeScreen
+            holds={{ changeHold, saving }}
             profile={profile}
             products={products}
             drafts={localDrafts}
@@ -947,6 +969,7 @@ function App() {
         )}
         {tab === "products" && (
           <ProductsScreen
+            holds={{ changeHold, saving }}
             query={query}
             setQuery={setQuery}
             products={filtered}
@@ -1321,6 +1344,7 @@ function InlineError({
 }
 
 function HomeScreen({
+  holds,
   profile,
   products,
   drafts,
@@ -1342,6 +1366,7 @@ function HomeScreen({
   onChannelSettings,
   onEdit,
 }: {
+  holds: HoldActions;
   profile: Profile;
   products: ProductSummary[];
   drafts: ProductDraft[];
@@ -1364,7 +1389,7 @@ function HomeScreen({
   onEdit: (product: ProductSummary) => void;
 }) {
   const publishedCount = products.filter(
-    (product) => product.status === "published",
+    (product) => product.status === "published" && !fullyReserved(product),
   ).length;
   const pendingListingCount = products.filter(isIncompleteProductDraft).length;
   return (
@@ -1564,7 +1589,7 @@ function HomeScreen({
         <Stat
           label="พร้อมลงขาย"
           value={String(
-            products.filter((product) => product.status === "ready_to_list")
+            products.filter((product) => product.status === "ready_to_list" && !fullyReserved(product))
               .length,
           )}
           tone="green"
@@ -1572,7 +1597,7 @@ function HomeScreen({
         <Stat
           label="จองแล้ว"
           value={String(
-            products.filter((product) => product.status === "reserved").length,
+            products.filter(hasReservation).length,
           )}
           tone="blue"
         />
@@ -1590,6 +1615,7 @@ function HomeScreen({
             <ProductCard
               key={product.id}
               product={product}
+              holds={holds}
               onClick={() => onEdit(product)}
             />
           ))}
@@ -1626,6 +1652,7 @@ function DraftResumeCard({
 }
 
 function ProductsScreen({
+  holds,
   query,
   setQuery,
   products,
@@ -1637,6 +1664,7 @@ function ProductsScreen({
   onScan,
   onPublish,
 }: {
+  holds: HoldActions;
   query: string;
   setQuery: (value: string) => void;
   products: ProductSummary[];
@@ -1720,6 +1748,7 @@ function ProductsScreen({
           <ProductCard
             key={product.id}
             product={product}
+            holds={holds}
             onClick={() => onEdit(product)}
           />
         ))}
@@ -2957,7 +2986,7 @@ function ProductWorkflowTools({
           <span>{draft.status === "sold" ? "ขายแล้ว" : "ขายแล้ว"}</span>
         </button>
       </div>
-      {draft.oneManaged && <p>การจองและขายสินค้านี้ให้ทำใน AMPHON System</p>}
+      {draft.oneManaged && <p>จองหรือยกเลิกจองได้ที่หน้ารายการสินค้าใน Hub · บันทึกการขายใน AMPHON System</p>}
       {draft.sku && <ProductCodeCard draft={draft} />}
     </section>
   );
@@ -3512,16 +3541,29 @@ function Field({
   );
 }
 
+type HoldActions = { saving: boolean; changeHold: (unit: HoldUnit) => void };
+
+function hasReservation(product: ProductSummary) {
+  return product.status === "reserved" || Boolean(product.quantityReserved);
+}
+
+function fullyReserved(product: ProductSummary) {
+  return (product.quantityReserved ?? 0) >= (product.quantityRemaining ?? 1);
+}
+
 function ProductCard({
+  holds,
   product,
   onClick,
 }: {
+  holds: HoldActions;
   product: ProductSummary;
   onClick: () => void;
 }) {
   const cover =
     product.images.find((image) => image.isCover) || product.images[0];
   return (
+    <article className="inventory-item">
     <button className="product-card" onClick={onClick}>
       {cover?.publicUrl ? (
         <img
@@ -3536,7 +3578,7 @@ function ProductCard({
       <div className="product-copy">
         <div className="product-top">
           <h3>{product.title}</h3>
-          <Status status={product.status} />
+          <Status status={fullyReserved(product) ? "reserved" : product.status} />
         </div>
         <p>{productSubtitle(product) || "ยังไม่มีรายละเอียดสเปก"}</p>
         <div className="product-meta">
@@ -3557,6 +3599,16 @@ function ProductCard({
         )}
       </div>
     </button>
+    {product.holdUnits?.map(unit => (
+      <button key={unit.id} type="button" className="inventory-hold"
+        disabled={holds.saving} onClick={() => holds.changeHold(unit)}
+        aria-label={`${unit.hold ? "ยกเลิกจอง" : "จองสินค้า"} ${unit.sku}`}>
+        <CalendarDays size={16} />
+        {product.intakeGroupId && <span>{unit.sku} · </span>}
+        {unit.hold ? "ยกเลิกจอง" : "จองสินค้า"}
+      </button>
+    ))}
+    </article>
   );
 }
 

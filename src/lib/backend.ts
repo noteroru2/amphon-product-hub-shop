@@ -1,7 +1,7 @@
 import { canonicalWarrantyDate } from './warrantyDate'
 import type { RealtimeChannel, Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
-import type { DuplicateIdentifierMatch, EmployeeActivity, EmployeeSummary, ProductActivity, ProductDraft, ProductImageDraft, ProductStatus, ProductSummary, Profile, UserRole } from '../types/product'
+import type { HoldUnit, DuplicateIdentifierMatch, EmployeeActivity, EmployeeSummary, ProductActivity, ProductDraft, ProductImageDraft, ProductStatus, ProductSummary, Profile, UserRole } from '../types/product'
 import { validateReadyToList } from './productSchemas'
 import { errorMessage } from './errors'
 
@@ -82,6 +82,7 @@ function mapProduct(row: any, financial?: any): ProductSummary {
     intakeGroupId: row.one_intake_group_id ?? undefined,
     quantityRemaining: numberOrUndefined(row.quantity_remaining),
     quantityTotal: numberOrUndefined(row.quantity_total),
+    holdUnits: row.hold_units ?? [],
     quantityReserved: numberOrUndefined(row.quantity_reserved),
     retailPrice: numberOrUndefined(row.one_retail_price),
     quickSalePrice: numberOrUndefined(row.one_quick_sale_price),
@@ -651,3 +652,10 @@ export async function removeRealtimeChannel(channel: RealtimeChannel) {
   await supabase.removeChannel(channel)
 }
 
+
+export async function toggleHubHold(unit: HoldUnit) {
+  const { error } = await client().rpc('hub_set_hold', {
+    p_id: unit.id, p_hold: !unit.hold, p_expected: unit.hold,
+  })
+  if (error) throw error
+}

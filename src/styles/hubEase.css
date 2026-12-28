@@ -658,3 +658,14 @@ button:active:not(:disabled) {
     animation-iteration-count: 1 !important;
   }
 }
+
+.inventory-item { min-width: 0; }
+.inventory-item .product-card { width: 100%; }
+.inventory-hold {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  margin: 4px 0 0 auto; min-height: 42px; padding: 7px 14px;
+  background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px;
+  color: #9a3412; font-size: 13px; font-weight: 700;
+}
+.inventory-hold:disabled { opacity: .55; }
+.product-image-export .separate-files { grid-column: 1 / -1; font-size: 13px; }

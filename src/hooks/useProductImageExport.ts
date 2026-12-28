@@ -40,7 +40,7 @@ export function useProductImageExport(draft: ProductDraft) {
     }
     if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
       setStatus('fallback')
-      setMessage('อุปกรณ์นี้ใช้ดาวน์โหลด ZIP แทนการบันทึกหลายรูปพร้อมกัน')
+      setMessage('เลือก ZIP หรือแยกไฟล์ หากเบราว์เซอร์ถาม ให้เลือกอนุญาตดาวน์โหลดหลายไฟล์')
       return () => controller.abort()
     }
 
@@ -52,7 +52,7 @@ export function useProductImageExport(draft: ProductDraft) {
       if (!active) return
       if (!canNativeShareProductImages(prepared)) {
         setStatus('fallback')
-        setMessage('อุปกรณ์นี้ใช้ดาวน์โหลด ZIP แทนการบันทึกหลายรูปพร้อมกัน')
+        setMessage('เลือก ZIP หรือแยกไฟล์ หากเบราว์เซอร์ถาม ให้เลือกอนุญาตดาวน์โหลดหลายไฟล์')
         return
       }
       setFiles(prepared)
