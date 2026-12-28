@@ -217,3 +217,9 @@ body:has(.v3-view[open]){overflow:hidden}
 .shop3 .v3-cat img{width:100%;height:auto;aspect-ratio:16/10}
 }
 html:has(#compare-dock:not([hidden])){scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.shop3 .product-evidence-panel .section-head>*{min-width:0;overflow-wrap:anywhere}
+@media(max-width:720px){
+.shop3 .product-evidence-panel{padding:16px}
+.shop3 .product-evidence-panel .section-head{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.shop3 .product-evidence-panel h2{font-size:21px}
+}
