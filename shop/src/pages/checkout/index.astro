@@ -298,7 +298,9 @@ const turnstileEnabled = Boolean(settings?.checkout?.turnstileEnabled && setting
       memberPanel.className = 'checkout-member-panel is-member'
       memberPanel.innerHTML = memberCheckoutRequired
         ? `<strong>พร้อมสั่งซื้อด้วยบัญชีนี้</strong><p>${esc(state.profile?.email || '')} · ข้อมูลผู้ซื้อและที่อยู่จะถูกบันทึกไว้กับคำสั่งซื้อนี้</p>`
-        : `<strong>เข้าสู่ระบบแล้ว</strong><p>${esc(state.profile?.email || '')} · ระบบจะใช้ข้อมูลที่บันทึกไว้เพื่อช่วยกรอกคำสั่งซื้อ</p>`
+        : !state.profile?.email_verified_at
+          ? '<strong>เข้าสู่ระบบแล้ว · สั่งซื้อแบบผู้เยี่ยมชม</strong><p>บัญชีนี้ยังไม่มีอีเมลที่ยืนยันแล้ว คำสั่งซื้อจะไม่แสดงในประวัติสมาชิก หลังสั่งซื้อโปรดเก็บลิงก์ติดตามคำสั่งซื้อไว้</p>'
+          : `<strong>เข้าสู่ระบบแล้ว</strong><p>${esc(state.profile?.email || '')} · ระบบจะใช้ข้อมูลที่บันทึกไว้เพื่อช่วยกรอกคำสั่งซื้อ</p>`
       if (memberAddressSelect) {
         memberAddressSelect.innerHTML = state.addresses.map((address) => `<option value="${esc(address.id)}">${esc(address.label)}${address.is_default ? ' · ค่าเริ่มต้น' : ''} — ${esc(displayAddress(address))}</option>`).join('')
         if (state.defaultAddress) memberAddressSelect.value = state.defaultAddress.id

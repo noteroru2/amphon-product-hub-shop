@@ -36,3 +36,9 @@ Amphon Trading Stripe Test Mode, hosted Payment Link, THB 100 per attempt. The l
 - Apple Pay enabled in test settings. Both hosted Stripe domains active. No wallet charge verified. Google Pay remains off by owner request.
 
 This verifies provider behavior only. Shop session creation, real webhook delivery to staging, persistence, and stock still need separate acceptance.
+
+## LINE development-channel check
+
+The dedicated AMPHON SHOP channel remains in Developing. Supabase lists custom:line as enabled OAuth2. For manual configuration, the Dashboard also required Issuer URL https://access.line.me. The approved channel administrator tested the Supabase authorization URL with the production Shop callback. Profile consent, redirect to /account/, custom:line identity, session persistence after reload, and Shop logout passed. This created a real Shop membership. No public login button or channel publication was part of the test.
+
+Before rollout verify the new button on a preview build, cancellation, the checkout return path with cart, and unverified-email guest handling. Publish the channel for general access only at release. The existing production callback uses Google-specific wording until this PR ships.
