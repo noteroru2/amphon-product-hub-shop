@@ -103,6 +103,7 @@ export interface ProductSummary {
   quantityRemaining?: number;
   quantityTotal?: number;
   quantityReserved?: number;
+  holdUnits?: HoldUnit[];
   retailPrice?: number;
   quickSalePrice?: number;
   dealerPrice?: number;
@@ -482,3 +483,5 @@ export interface CommerceOrder {
   items: CommerceOrderItem[];
 }
 
+
+export type HoldUnit = { id: string; sku: string; hold: string | null };

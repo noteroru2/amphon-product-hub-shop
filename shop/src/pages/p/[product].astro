@@ -135,7 +135,7 @@ const title = product
     : `${product.title} มือสอง ราคา ${formatPrice(product.price)} | AMPHON TRADING`
   : 'ไม่พบสินค้า | AMPHON SHOP'
 const description = product ? productDescription(product) : 'ไม่พบสินค้าที่ต้องการใน AMPHON SHOP'
-const socialTitle = product ? `${product.title} • ${product.availability === 'out_of_stock' ? 'สินค้าหมด • ' : ''}${formatPrice(product.price)} | AMPHON SHOP` : title
+const socialTitle = product ? `${product.title} • ${product.availability === 'out_of_stock' ? 'สินค้าหมด • ' : product.availability === 'reserved' ? 'จองแล้ว • ' : ''}${formatPrice(product.price)} | AMPHON SHOP` : title
 const socialImageAlt = product ? `${product.title} ราคา ${formatPrice(product.price)}` : null
 const robots = product && product.indexPolicy !== 'NOINDEX' && product.indexPolicy !== 'HOLD' && product.indexPolicy !== 'RETIRED'
   ? 'index,follow,max-image-preview:large'
@@ -206,7 +206,7 @@ const conditionLabel = product ? (() => {
 const availabilityLabel = product?.availability === 'out_of_stock'
   ? 'สินค้าหมด'
   : product?.availability === 'reserved'
-    ? 'มีคนจองแล้ว'
+    ? 'จองแล้ว'
     : 'พร้อมขาย'
 
 const lineUrl = primaryLineUrl

@@ -1211,6 +1211,13 @@ async function createPublicCheckout(request: Request, env: Env) {
     return storeJson({ error: 'ระบบสำรองสินค้ากลางยังไม่เปิดใช้งาน', code: 'ONE4_SYSTEM_STOCK_DISABLED' }, 503, 'no-store')
   }
 
+  // Reject stale carts before contacting System. The database also checks races at insert.
+  const holds = await Promise.all(skus.map(sku => serviceRest<{ id: string }[]>(env,
+    `products?select=id&sku=eq.${encodeURIComponent(String(sku))}&hub_hold_id=not.is.null&limit=1`)))
+  if (holds.some(rows => rows.length)) {
+    return storeJson({ error: 'มีสินค้าที่จองแล้ว กรุณารีเฟรชตะกร้า' }, 409, 'no-store')
+  }
+
   const reservationMinutes = Math.min(240, Math.max(1, Number(settings.reservation_minutes || 60)))
   const reservationExpiresAt = new Date(Date.now() + reservationMinutes * 60_000).toISOString()
   let systemReservation
