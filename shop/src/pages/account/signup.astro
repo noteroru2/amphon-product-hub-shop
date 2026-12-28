@@ -1,4 +1,5 @@
 ---
+import LineLogin from '../../components/LineLogin.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import '../../styles/auth.css'
 ---
@@ -9,6 +10,7 @@ import '../../styles/auth.css'
         <div class="eyebrow">บัญชีสมาชิก</div>
         <h1>สมัครสมาชิก</h1>
         <p class="auth-copy">สมัครครั้งเดียวเพื่อบันทึกที่อยู่ สั่งซื้อสินค้า และติดตามรายการสั่งซื้อได้สะดวกขึ้น</p>
+        <LineLogin />
         <button id="google-signup" class="button button-secondary button-wide auth-google-button" type="button" aria-label="สมัครหรือเข้าสู่ระบบด้วย Google">
           <span class="auth-google-mark" aria-hidden="true">G</span>
           <span>สมัครด้วย Google</span>

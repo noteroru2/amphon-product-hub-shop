@@ -2,11 +2,11 @@
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import '../../styles/auth.css'
 ---
-<BaseLayout title="กำลังเข้าสู่ระบบ | AMPHON SHOP" description="กำลังตรวจสอบการเข้าสู่ระบบด้วย Google" canonicalPath="/account/oauth-callback/" robots="noindex,nofollow">
+<BaseLayout title="กำลังเข้าสู่ระบบ | AMPHON SHOP" description="กำลังตรวจสอบการเข้าสู่ระบบ" canonicalPath="/account/oauth-callback/" robots="noindex,nofollow">
   <section class="auth-shell">
     <div class="auth-container">
       <div class="auth-card">
-        <div class="eyebrow">เข้าสู่ระบบด้วย Google</div>
+        <div class="eyebrow">เข้าสู่ระบบ AMPHON SHOP</div>
         <h1>กำลังตรวจสอบบัญชี</h1>
         <p class="auth-copy">กรุณารอสักครู่ ระบบกำลังยืนยันการเข้าสู่ระบบและจะพาคุณไปหน้าถัดไปโดยอัตโนมัติ</p>
         <div id="oauth-message" class="auth-message info">กำลังตรวจสอบบัญชี...</div>
@@ -24,6 +24,8 @@ import '../../styles/auth.css'
   const message = document.getElementById('oauth-message') as HTMLElement
   const actions = document.getElementById('oauth-actions') as HTMLElement
   const pending = readPendingCustomerOAuth()
+  const fragment = new URLSearchParams(location.hash.slice(1))
+  const hasResponse = !!(fragment.get('access_token') && fragment.get('refresh_token'))
   const result = consumeCustomerAuthRedirect()
   const fail = (text:string) => {
     message.textContent = text
@@ -33,13 +35,15 @@ import '../../styles/auth.css'
   }
   if (result.error) {
     fail(friendlyAuthError(new Error(result.error)))
+  } else if (!hasResponse || !result.session) {
+    fail('ยังไม่ได้รับข้อมูลยืนยันจากผู้ให้บริการ กรุณาเข้าสู่ระบบใหม่')
   } else {
     void getCustomerUser().then((user) => {
       if (!user) {
-        fail('ไม่สามารถยืนยันการเข้าสู่ระบบได้ กรุณาลองเข้าสู่ระบบด้วย Google อีกครั้ง')
+        fail('ไม่สามารถยืนยันการเข้าสู่ระบบได้ กรุณาเลือกวิธีเข้าสู่ระบบอีกครั้ง')
         return
       }
-      message.textContent = pending.mode === 'link' ? 'เชื่อม Google กับบัญชีเรียบร้อยแล้ว' : 'เข้าสู่ระบบด้วย Google สำเร็จ'
+      message.textContent = pending.mode === 'link' ? 'เชื่อม Google กับบัญชีเรียบร้อยแล้ว' : 'เข้าสู่ระบบสำเร็จ'
       message.className = 'auth-message success'
       trackShopEvent('login_success')
       const next = pending.next

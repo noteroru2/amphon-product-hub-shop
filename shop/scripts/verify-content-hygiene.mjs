@@ -91,7 +91,7 @@ const required = [
   ['forgot simple guidance', files.forgot.includes('ช่วยเหลือการเข้าสู่ระบบ')],
   ['reset simple guidance', files.reset.includes('ความปลอดภัยของบัญชี')],
   ['verify simple guidance', files.verify.includes('ยืนยันบัญชี')],
-  ['oauth simple guidance', files.oauth.includes('เข้าสู่ระบบด้วย Google')],
+  ['oauth simple guidance', files.oauth.includes('เข้าสู่ระบบ AMPHON SHOP') && files.oauth.includes('hasResponse')],
   ['404 recovery guidance', files.notFound.includes('ลิงก์นี้อาจถูกย้าย')],
   ['login simple guidance', files.login.includes('ดูข้อมูลบัญชี ที่อยู่ และรายการสั่งซื้อ')],
   ['signup value guidance', files.signup.includes('บันทึกที่อยู่ สั่งซื้อสินค้า และติดตามรายการสั่งซื้อ')],

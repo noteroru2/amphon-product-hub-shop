@@ -255,10 +255,10 @@ import '../../styles/auth.css'
     loading.hidden = true
     if (!user) { guest.hidden = false; return }
     emailTarget.textContent = user.email || '-'
-    verifiedTarget.textContent = user.email_confirmed_at ? 'ยืนยันอีเมลแล้ว' : 'รอยืนยันอีเมล'
+    verifiedTarget.textContent = !user.email ? 'ยังไม่มีอีเมลในบัญชีนี้' : user.email_confirmed_at ? 'ยืนยันอีเมลแล้ว' : 'รอยืนยันอีเมล'
     const identities = user.identities || []
     const providers = [...new Set(identities.map((identity) => identity.provider))]
-    providersTarget.textContent = providers.map((provider) => provider === 'google' ? 'Google' : provider === 'email' ? 'อีเมลและรหัสผ่าน' : provider).join(' + ') || 'อีเมลและรหัสผ่าน'
+    providersTarget.textContent = providers.map((provider) => provider === 'custom:line' ? 'LINE' : provider === 'google' ? 'Google' : provider === 'email' ? 'อีเมลและรหัสผ่าน' : provider).join(' + ') || 'อีเมลและรหัสผ่าน'
     if (customerHasIdentity(user, 'google')) {
       googleTitle.textContent = 'เชื่อม Google แล้ว'
       googleCopy.textContent = 'คุณสามารถใช้ Google เพื่อเข้าสู่บัญชีนี้ได้'

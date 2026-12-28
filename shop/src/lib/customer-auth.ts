@@ -231,7 +231,7 @@ export function clearPendingCustomerOAuth() {
   }
 }
 
-function googleCallbackUrl() {
+function customerCallbackUrl() {
   return new URL('/account/oauth-callback/', location.origin).toString()
 }
 
@@ -240,7 +240,18 @@ export function startGoogleSignIn(nextPath = '/account/') {
   setPendingOAuth('signin', nextPath)
   const authorize = new URL(`${url}/auth/v1/authorize`)
   authorize.searchParams.set('provider', 'google')
-  authorize.searchParams.set('redirect_to', googleCallbackUrl())
+  authorize.searchParams.set('redirect_to', customerCallbackUrl())
+  location.assign(authorize.toString())
+}
+
+// Supabase holds the LINE client secret and handles OAuth state and the code exchange.
+export function startLineSignIn(nextPath = '/account/') {
+  if (import.meta.env.PUBLIC_SHOP_LINE_LOGIN !== 'true') throw new Error('LINE login unavailable')
+  const { url } = authConfig()
+  setPendingOAuth('signin', nextPath)
+  const authorize = new URL(`${url}/auth/v1/authorize`)
+  authorize.searchParams.set('provider','custom:line')
+  authorize.searchParams.set('redirect_to',customerCallbackUrl())
   location.assign(authorize.toString())
 }
 
@@ -248,7 +259,7 @@ export async function linkGoogleIdentity(nextPath = '/account/') {
   const session = await getValidCustomerSession()
   if (!session) throw new Error('กรุณาเข้าสู่ระบบก่อนเชื่อมบัญชี Google')
   setPendingOAuth('link', nextPath)
-  const redirect = encodeURIComponent(googleCallbackUrl())
+  const redirect = encodeURIComponent(customerCallbackUrl())
   const data = await authFetch(`/user/identities/authorize?provider=google&redirect_to=${redirect}`, {
     method: 'GET',
     headers: headers(session.access_token),
@@ -323,7 +334,7 @@ export function safeNextPath(value: string | null | undefined, fallback = '/acco
   if (!value) return fallback
   try {
     const url = new URL(value, location.origin)
-    if (url.origin !== location.origin || !url.pathname.startsWith('/')) return fallback
+    if (url.origin !== location.origin || !url.pathname.startsWith('/') || url.pathname.startsWith('//')) return fallback
     return `${url.pathname}${url.search}${url.hash}`
   } catch {
     return fallback
@@ -337,7 +348,7 @@ export function friendlyAuthError(error: unknown) {
   if (text.includes('email not confirmed')) return 'กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ'
   if (text.includes('user already registered')) return 'อีเมลนี้มีบัญชีอยู่แล้ว กรุณาเข้าสู่ระบบ'
   if (text.includes('password should be')) return 'รหัสผ่านยังไม่ผ่านเงื่อนไขความปลอดภัย'
-  if (text.includes('provider is not enabled') || text.includes('unsupported provider')) return 'ยังไม่ได้เปิดใช้งาน Google Sign-In ในระบบ กรุณาติดต่อร้าน'
+  if (text.includes('provider is not enabled') || text.includes('unsupported provider')) return 'ยังไม่ได้เปิดใช้ช่องทางนี้ กรุณาเลือกวิธีเข้าสู่ระบบอื่น'
   if (text.includes('manual linking') || text.includes('identity linking')) return 'ระบบเชื่อมบัญชี Google ยังไม่ได้เปิดใช้งาน กรุณาติดต่อร้าน'
   if (text.includes('identity is already linked') || text.includes('already been linked')) return 'บัญชี Google นี้ถูกเชื่อมกับบัญชีอื่นแล้ว'
   if (text.includes('rate limit') || text.includes('too many')) return 'ส่งคำขอถี่เกินไป กรุณารอสักครู่แล้วลองใหม่'
