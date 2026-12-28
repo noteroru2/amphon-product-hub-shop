@@ -1,7 +1,8 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import ProductCard from '../../components/ProductCard.astro'
-import { listStoreProducts, type StoreProduct } from '../../lib/store-api'
+import {selectStock} from '../../lib/shop-v3'
+import { getAllStoreProducts, listStoreProducts, type StoreProduct } from '../../lib/store-api'
 
 const query = String(Astro.url.searchParams.get('q') || '').replace(/\s+/g, ' ').trim().slice(0, 80)
 let products: StoreProduct[] = []
@@ -13,8 +14,13 @@ if (query.length >= 2) {
   try {
     const result = await listStoreProducts({ q: query, availability: 'available', limit: 48 })
     // Never show a product as ready to buy when upstream stock disagrees.
-    products = result.products.filter((item) => item.status === 'published' && item.availability === 'available')
+    products = result.products.filter((item) => item.status === 'published' && item.availability === 'available' && item.price>0)
     total = result.pagination.total
+    if(!products.length){
+      const matches=selectStock(await getAllStoreProducts(),new URLSearchParams({spec:query}))
+      products=matches.slice(0,48)
+      total=matches.length
+    }
   } catch (error) {
     console.error('SHOP_SEARCH_STORE_API', error)
     apiError = true
@@ -45,6 +51,7 @@ const description = 'ค้นหาสินค้าไอทีมือส�
         <div class="empty">พิมพ์อย่างน้อย 2 ตัวอักษรเพื่อเริ่มค้นหา</div>
       ) : (
         <>
+          <a class="v3-refine" href={'/choose/?spec='+encodeURIComponent(query)}>กรองตามสเปก งบ และเทียบรุ่น →</a>
           <p class="shop-search-count" aria-live="polite">{products.length ? `พบสินค้าพร้อมขายที่ตรงคำค้น ${products.length} รายการ${total > products.length ? ` (แสดง ${products.length} รายการแรก)` : ''}` : `ไม่พบสินค้าพร้อมขายสำหรับ “${query}” ในขณะนี้`}</p>
           {products.length ? <div class="product-grid">{products.map((product, index) => <ProductCard product={product} priority={index === 0} />)}</div> :
             <div class="empty"><p>สินค้าไอทีมือสองเข้าร้านเป็นรอบ ๆ ลองใช้คำที่กว้างขึ้น หรือดูสินค้าเข้าใหม่แทน</p><a class="button button-secondary" href="/new-arrivals/">ดูสินค้าเข้าใหม่</a></div>}

@@ -1,0 +1,23 @@
+---
+const {name,size=22}=Astro.props
+const paths: Record<string,string>={
+  user:'M20 21a8 7 0 0 0-16 0M16 7a4 4 0 1 0-8 0 4 4 0 1 0 8 0',
+  cart:'M2 3h3l3 13h11l3-10H6M10 20a1 1 0 1 0-2 0 1 1 0 1 0 2 0M20 20a1 1 0 1 0-2 0 1 1 0 1 0 2 0',
+  heart:'M12 21 3.6 12.5C-2 5.5 6 0 12 6c6-6 14 0 8.4 6.5Z',
+  arrow:'M4 12h16m-7-7 7 7-7 7',
+  search:'M18 10.5a7.5 7.5 0 1 0-15 0 7.5 7.5 0 0 0 15 0M16 16l5 5',
+  notebooks:'M4 17V5h16v12M2 17h20l-2 3H4zM10 9h4',
+  macbooks:'M4 17V5h16v12M2 18h20M12 11h.01',
+  'gaming-laptops':'M4 17V5h16v12M2 18h20M8 9l4 4 4-4',
+  'gaming-pcs':'M6 2h12v20H6zM15 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 6h6M9 9h1',
+  monitors:'M2 4h20v13H2zM12 17v3m-4 0h8',
+  iphones:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM11 5h2M10 19h4',
+  tablets:'M3 3h18v18H3ZM10 18h4',
+  cameras:'M2 7h5l2-3h6l2 3h5v13H2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  'gaming-consoles':'M8 6h8q4 0 5 6l1 5q0 5-6-1H8q-6 6-6 1l1-5q1-6 5-6ZM6 11h4M8 9v4M16 12h.1M18 10h.1',
+  compare:'M3 7h17l-4-4m5 14H4l4 4',
+  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  zoom:'M18 10.5a7.5 7.5 0 1 0-15 0 7.5 7.5 0 0 0 15 0M16 16l5 5M7 10.5h7M10.5 7v7',
+}
+---
+<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={paths[name]||paths.grid}/></svg>

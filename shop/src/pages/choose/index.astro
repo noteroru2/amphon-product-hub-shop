@@ -4,68 +4,97 @@ import ProductCard from '../../components/ProductCard.astro'
 import {getAllStoreProducts, type StoreProduct} from '../../lib/store-api'
 import {groupPublicSpecs} from '../../lib/product-trust'
 import {formatPrice, productPath} from '../../lib/seo'
+import {jobs, selectStock, ready, nameOf, coverOf} from '../../lib/shop-v3'
+import {catalogCategories} from '../../config/catalog'
 Astro.response.headers.set('Cache-Control','no-store')
 const q=Astro.url.searchParams
 let stock: StoreProduct[]=[]
-try {
-  stock=(await getAllStoreProducts()).filter(p=>p.status==='published' && p.availability==='available' && p.price>0)
-} catch { Astro.response.status=503 }
+try { stock=(await getAllStoreProducts()).filter(ready) } catch { Astro.response.status=503 }
 const saved=q.has('saved')
-const ids=[...new Set(q.getAll('compare'))].slice(0,3)
-const compare=stock.filter(p=>ids.includes(p.sku)).map(p=>({...p, rows:new Map(groupPublicSpecs(p).core)}))
+const ids=[...new Set(q.getAll('compare'))].slice(0,4)
+const compare=ids.flatMap(id=>stock.filter(p=>id===p.sku)).map(p=>({...p, rows:new Map(groupPublicSpecs(p).core)}))
 const keys=[...new Set(compare.flatMap(p=>[...p.rows.keys()]))]
-const products=stock.filter(p=>p.price>=Number(q.get('min')||0) && p.price<=Number(q.get('max')||Infinity)
-  && (!q.get('brand')||p.brand===q.get('brand'))
-  && (!q.get('category')||p.category===q.get('category'))
-  && (!q.has('warranty')||Date.parse(p.warrantyUntil||'')>=Date.now())
-  && (q.get('spec')||'').toLowerCase().split(/\s+/).every(word=>[p.title,p.sku,...groupPublicSpecs(p).core.flat()].join(' ').toLowerCase().includes(word)))
-if(q.get('sort')==='low') products.sort((a,b)=>a.price-b.price)
-if(q.get('sort')==='high') products.sort((a,b)=>b.price-a.price)
+const lowest=Math.min(...compare.map(p=>p.price))
+const products=selectStock(stock,q)
+const activeJob=jobs.find(j=>j.id===q.get('use'))
+const fields=[...keys.map(k=>({label:k,values:compare.map(p=>p.rows.get(k)||'—')})),
+  {label:'ตำหนิ',values:compare.map(p=>p.defects||'ไม่ระบุ')},
+  {label:'ประกันถึง',values:compare.map(p=>p.warrantyUntil?new Date(p.warrantyUntil).toLocaleDateString('th-TH'):'ไม่ระบุ')}]
+const filters=[activeJob?.name,catalogCategories.find(c=>c.slug===q.get('category'))?.navName,
+ q.get('brand'),q.get('spec')?.slice(0,80),q.get('min')&&'ตั้งแต่ ฿'+Number(q.get('min')).toLocaleString('en-US'),
+ q.get('max')&&'ไม่เกิน ฿'+Number(q.get('max')).toLocaleString('en-US'),q.has('warranty')&&'มีประกัน'].filter(Boolean)
+const clearHref=saved?'/choose/?saved=1':'/choose/'
 ---
 <BaseLayout title="เลือกสเปกและเทียบสินค้า | AMPHON SHOP" description="เปรียบเทียบสินค้าพร้อมขายตามงบและสเปก" canonicalPath="/choose/" robots="noindex,follow">
-<section class="container section">
-  <h1>{saved?'รายการโปรดที่พร้อมขาย':'เลือกสเปกและเทียบสินค้า'}</h1>
-  <form class="v2-filter" method="get">
-    {saved && <input type="hidden" name="saved" value="1"/>}
-    {ids.map(id=><input type="hidden" name="compare" value={id}/>)}
-    {(['category','brand'] as const).map(key=><label>{key==='category'?'ประเภท':'ยี่ห้อ'}<select name={key}><option value="">ทั้งหมด</option>
-      {[...new Set(stock.map(p=>p[key]).filter(Boolean))].sort().map(v=><option selected={q.get(key)===v} value={v||''}>{v}</option>)}
-    </select></label>)}
-    <label>รุ่น / CPU / GPU / RAM / SSD / จอ<input type="search" name="spec" value={q.get('spec')} placeholder="เช่น RTX 3050 144Hz" maxlength="80"/></label>
-    <label>ราคาต่ำสุด<input name="min" type="number" min="0" value={q.get('min')}/></label>
-    <label>ราคาสูงสุด<input name="max" type="number" min="0" value={q.get('max')}/></label>
-    <label>เรียงตาม<select name="sort"><option value="">เข้าใหม่</option><option value="low" selected={q.get('sort')==='low'}>ราคาต่ำสุด</option><option value="high" selected={q.get('sort')==='high'}>ราคาสูงสุด</option></select></label>
-    <label><input type="checkbox" name="warranty" checked={q.has('warranty')}/> มีวันประกันคงเหลือ</label>
-    <button class="button button-primary">กรองสินค้า</button><a href="/choose/">ล้างตัวกรอง</a>
-  </form>
-  {compare.length>0 && <div class="v2-table"><table><caption>เทียบสินค้า · เลือกได้สูงสุด 3 ชิ้น</caption>
-    <thead><tr><th>รุ่น</th>{compare.map(p=><th><a href={productPath(p)}>{p.title}</a></th>)}</tr></thead>
-    <tbody><tr><th>ราคา</th>{compare.map(p=><td>{formatPrice(p.price)}</td>)}</tr>
-    {keys.map(key=><tr><th>{key}</th>{compare.map(p=><td>{p.rows.get(key)||'—'}</td>)}</tr>)}
-    <tr><th>ตำหนิ</th>{compare.map(p=><td>{p.defects||'ไม่ระบุ'}</td>)}</tr></tbody></table></div>}
-  <p id="matches" role="status">{Astro.response.status===503?'โหลดสต๊อกไม่สำเร็จ กรุณาลองอีกครั้ง':products.length+' รายการพร้อมขาย'}</p>
-  <div class="product-grid">{products.map(p=><article data-choice={p.sku} hidden={saved}>
-    <ProductCard product={p}/><div class="v2-tools"><button data-save-sku={p.sku}>เก็บไว้ดู</button>
-    <button data-compare={p.sku} aria-pressed={ids.includes(p.sku)}>{ids.includes(p.sku)?'เอาออก':'เทียบรุ่น'}</button></div>
-  </article>)}</div>
+<section class="container section v3-choose">
+  <h1>{saved?'รายการโปรด':compare.length?'เทียบสินค้า':activeJob?'เลือกเครื่องสำหรับ'+activeJob.name:'เลือกสเปกและเทียบสินค้า'}</h1>
+  {compare.length>0 && <section data-compare-table>
+    <div class="v3-diff"><label><input type="checkbox" id="diff-only" disabled={compare.length<2}/> เฉพาะจุดที่ต่างกัน</label>
+      <button type="button" id="clear-all">ล้างการเปรียบเทียบ</button></div>
+    <div class="v2-table" tabindex="0" role="region" aria-label="ตารางเปรียบเทียบสินค้า เลื่อนด้านข้างได้">
+      <table><thead><tr><th scope="col">รุ่น</th>{compare.map(p=><th scope="col" data-compared={p.sku}>
+        <a href={productPath(p)}>{coverOf(p)&&<img src={coverOf(p)?.url} alt="" width="96" height="68"/>}{nameOf(p)}</a>
+        <button type="button" data-pick={p.sku} data-model={nameOf(p)}>เอาออก</button>
+      </th>)}</tr></thead>
+      <tbody><tr><th scope="row">ราคา</th>{compare.map(p=><td><strong>{formatPrice(p.price)}</strong>
+        {p.price>lowest&&<small>+ {formatPrice(p.price-lowest)}</small>}</td>)}</tr>
+      {fields.map(({label,values})=><tr data-equal={new Set(values).size===1?'yes':'no'}><th scope="row">{label}</th>{values.map(v=><td>{v}</td>)}</tr>)}
+      </tbody></table>
+    </div><p>เลือกเพิ่มได้สูงสุด 4 รุ่น · ส่วนต่างเทียบกับราคาต่ำสุดที่เลือก</p>
+  </section>}
+  {ids.length>compare.length && <p role="status">มีรายการที่ไม่พร้อมขาย จึงไม่แสดงในตาราง</p>}
+  {activeJob?.id==='create'&&<p>คัดจาก MacBook และคอมเกมมิ่งที่มี RAM 16 GB ขึ้นไป ตรวจสเปกตามโปรแกรมที่ใช้ก่อนซื้อ</p>}
+  {filters.length>0&&<div class="v3-active">{filters.join(' · ')} <a href={clearHref}>ล้างตัวกรอง</a></div>}
+  <details class="v3-filter" open={!saved&&!compare.length&&!filters.length}>
+    <summary>{filters.length?'ปรับตัวกรอง':'กรองตามงาน งบประมาณ และสเปก'}</summary>
+    <form class="v2-filter" method="get">
+      {saved && <input type="hidden" name="saved" value="1"/>}
+      {compare.map(p=><input type="hidden" name="compare" value={p.sku}/>)}
+      <label>การใช้งาน<select name="use"><option value="">ทุกงาน</option>{jobs.map(j=><option value={j.id} selected={j.id===activeJob?.id}>{j.name}</option>)}</select></label>
+      <label>หมวดสินค้า<select name="category"><option value="">ทุกหมวด</option>
+        {catalogCategories.filter(c=>stock.some(p=>p.categorySlug===c.slug)).map(c=><option selected={q.get('category')===c.slug} value={c.slug}>{c.navName}</option>)}
+      </select></label>
+      <label>ยี่ห้อ<select name="brand"><option value="">ทุกยี่ห้อ</option>
+        {[...new Set(stock.map(p=>p.brand).filter(Boolean))].sort().map(v=><option selected={q.get('brand')===v} value={v||''}>{v}</option>)}
+      </select></label>
+      <label>เรียงตาม<select name="sort"><option value="">เข้าใหม่</option><option value="low" selected={q.get('sort')==='low'}>ราคาต่ำสุด</option><option value="high" selected={q.get('sort')==='high'}>ราคาสูงสุด</option></select></label>
+      <label class="v3-wide">รุ่น / รหัส / สเปก<input type="search" name="spec" value={q.get('spec')} placeholder="เช่น RTX 3050 หรือ 144Hz" maxlength="80"/></label>
+      <label>ราคาต่ำสุด<input name="min" type="number" min="0" placeholder="0" value={q.get('min')}/></label>
+      <label>ราคาสูงสุด<input name="max" type="number" min="0" placeholder="ไม่จำกัด" value={q.get('max')}/></label>
+      <label class="v3-wide"><input type="checkbox" name="warranty" checked={q.has('warranty')}/> มีวันประกันคงเหลือ</label>
+      <button class="button button-primary">กรองสินค้า</button><a href={clearHref}>ล้างตัวกรอง</a>
+    </form>
+  </details>
+  <p id="matches" role="status">{Astro.response.status===503?'โหลดสต๊อกไม่สำเร็จ กรุณาลองอีกครั้ง':saved?'กำลังตรวจรายการโปรด':products.length?products.length+' รายการพร้อมขาย':'ไม่พบสินค้าที่ตรงกัน ลองเพิ่มงบหรือล้างตัวกรอง'}</p>
+  <div class="product-grid" id="results" hidden={saved}>{products.map((p,i)=><ProductCard product={p} priority={!saved&&!compare.length&&i<2}/>)}</div>
 </section>
 </BaseLayout>
 <script>
-const q=new URLSearchParams(location.search)
-if(q.has('saved')){
-  let n=0
-  document.querySelectorAll<HTMLElement>('[data-choice]').forEach(card=>{
-    card.hidden=!localStorage.getItem('favorite:'+card.dataset.choice)
-    if(!card.hidden)n++
-  })
-  const matches=document.getElementById('matches')
-  if(matches)matches.textContent=n+' รายการที่บันทึกไว้ในเครื่องนี้และพร้อมขาย'
+const diff=document.querySelector<HTMLInputElement>('#diff-only')
+if(diff)diff.onchange=()=>document.querySelectorAll<HTMLElement>('tr[data-equal=yes]').forEach(row=>row.hidden=diff.checked)
+const reset=document.getElementById('clear-all')
+if(reset)reset.onclick=()=>{
+  try{sessionStorage.removeItem('amphon:compare:3')}catch{}
+  const url=new URL(location.href)
+  url.searchParams.delete('compare')
+  location.assign(url.href)
 }
-document.querySelectorAll<HTMLButtonElement>('[data-compare]').forEach(b=>b.onclick=()=>{
-  const id=b.dataset.compare!
-  if(q.getAll('compare').includes(id))q.delete('compare',id)
-  else if(q.getAll('compare').length<3)q.append('compare',id)
-  else return alert('เลือกได้สูงสุด 3 ชิ้น กรุณาเอารุ่นเดิมออกก่อน')
-  location.search=q.toString()
-})
+const results=document.getElementById('results')!
+const matches=document.getElementById('matches')!
+if(results.hidden&&!matches.textContent?.includes('ไม่สำเร็จ')){
+  function refresh(){
+    let n=0
+    try{
+      results.querySelectorAll<HTMLElement>('[data-choice]').forEach(card=>{
+        card.hidden=!localStorage.getItem('favorite:'+card.dataset.choice)
+        if(!card.hidden)n++
+      })
+      matches.textContent=n?n+' รายการโปรดที่พร้อมขาย':'ไม่พบสินค้าโปรดในตัวเลือกนี้ กดหัวใจบนสินค้าเพื่อเก็บไว้ดู'
+      results.hidden=false
+    }catch{matches.textContent='เบราว์เซอร์นี้ปิดการบันทึกรายการโปรด'}
+  }
+  refresh()
+  for(const evt of ['pageshow','storage'])window.addEventListener(evt,refresh)
+  document.addEventListener('shop-saved-change',refresh)
+}
 </script>
