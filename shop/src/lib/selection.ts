@@ -46,6 +46,10 @@ export function initSelection(){
     else if(ids.length<4)ids.push(id)
     else { alert('เลือกได้สูงสุด 4 รุ่น กรุณาเอารุ่นเดิมออกก่อน');return }
     save()
+    if(!dock.hidden && button.closest(".v3-card")){
+      const overlap=button.getBoundingClientRect().bottom-dock.getBoundingClientRect().top+12
+      if(overlap>0)window.scrollBy({top:overlap,behavior:"instant"})
+    }
     if(button.closest('.buy-panel,.related-section') || (table && button.closest('[data-compare-table]'))){
       params.delete('compare')
       ids.forEach(s=>params.append('compare',s))

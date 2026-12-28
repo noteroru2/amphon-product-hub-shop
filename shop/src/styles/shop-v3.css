@@ -210,3 +210,10 @@ body:has(.v3-view[open]){overflow:hidden}
 .shop3 .v3-card .product-price{padding-top:2px}
 .v3-options{mask-image:linear-gradient(90deg,black 93%,transparent)}
 }
+/* Allow long category names to wrap inside narrow tiles. */
+.v3-cat,.v3-cat div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:640px){
+.shop3 .v3-cat{flex-direction:column;align-items:stretch;gap:8px;padding:9px;font-size:15px}
+.shop3 .v3-cat img{width:100%;height:auto;aspect-ratio:16/10}
+}
+html:has(#compare-dock:not([hidden])){scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom))}
