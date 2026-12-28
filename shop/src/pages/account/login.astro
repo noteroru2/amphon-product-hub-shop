@@ -1,14 +1,16 @@
 ---
+import LineLogin from '../../components/LineLogin.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import '../../styles/auth.css'
 ---
-<BaseLayout title="เข้าสู่ระบบ | AMPHON SHOP" description="เข้าสู่ระบบ AMPHON SHOP ด้วย Google หรืออีเมล" canonicalPath="/account/login/" robots="noindex,nofollow">
+<BaseLayout title="เข้าสู่ระบบ | AMPHON SHOP" description="เข้าสู่ระบบ AMPHON SHOP ด้วย LINE, Google หรืออีเมล" canonicalPath="/account/login/" robots="noindex,nofollow">
   <section class="auth-shell">
     <div class="auth-container">
       <div class="auth-card">
         <div class="eyebrow">บัญชีสมาชิก</div>
         <h1>เข้าสู่ระบบ</h1>
         <p class="auth-copy">เลือกวิธีที่สะดวก เพื่อดูข้อมูลบัญชี ที่อยู่ และรายการสั่งซื้อของคุณ</p>
+        <LineLogin />
         <button id="google-signin" class="button button-secondary button-wide auth-google-button" type="button" aria-label="เข้าสู่ระบบด้วย Google">
           <span class="auth-google-mark" aria-hidden="true">G</span>
           <span>เข้าสู่ระบบด้วย Google</span>

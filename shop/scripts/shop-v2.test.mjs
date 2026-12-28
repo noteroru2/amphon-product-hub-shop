@@ -84,3 +84,28 @@ for (const scenario of ['rejected','timeout','replayed','sold','disabled','uncon
   assert.equal(result.status,status)
   assert.deepEqual(calls,expected)
 })
+
+test('LINE authorization is opt-in and keeps redirects on the shop',()=>{
+  const data = new Map()
+  let target
+  const location = {origin:'https://shop.example',assign:v=>{target=new URL(v)}}
+  const bindings={URL,location,sessionStorage:{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}}
+  const file='../src/lib/customer-auth.ts'
+  assert.throws(()=>moduleFor(file,bindings).startLineSignIn(),/unavailable/)
+  assert.equal(target,undefined)
+  const production=s=>s.replaceAll('import.meta.env.PUBLIC_SITE_URL',"'https://shop.amphon.co.th'")
+  assert.equal(moduleFor(file,bindings,production).lineLoginEnabled,true)
+  assert.equal(moduleFor(file,bindings,s=>production(s).replaceAll('import.meta.env.PUBLIC_SHOP_LINE_LOGIN',"'false'")).lineLoginEnabled,false)
+  const api=moduleFor(file,bindings,s=>s.replaceAll('import.meta.env.PUBLIC_SHOP_LINE_LOGIN',"'true'"))
+  api.startLineSignIn('/checkout/?sku=qa')
+  assert.equal(target.pathname,'/auth/v1/authorize')
+  assert.equal(target.searchParams.get('provider'),'custom:line')
+  assert.equal(target.searchParams.get('redirect_to'),location.origin+'/account/oauth-callback/')
+  assert.equal(api.readPendingCustomerOAuth().next,'/checkout/?sku=qa')
+  for(const next of ['//elsewhere.example','https://shop.example//elsewhere.example','javascript:alert(1)']){
+    api.startLineSignIn(next)
+    assert.equal(api.readPendingCustomerOAuth().next,'/account/')
+  }
+  api.startGoogleSignIn()
+  assert.equal(target.searchParams.get('provider'),'google')
+})

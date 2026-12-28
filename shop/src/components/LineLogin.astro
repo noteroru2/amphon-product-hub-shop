@@ -1,0 +1,30 @@
+---
+import { lineLoginEnabled as enabled } from '../lib/customer-auth'
+---
+{enabled && <div class="line-login">
+  <button id="line-signin" type="button" class="button button-wide">เข้าสู่ระบบด้วย LINE</button>
+  <small>ใช้บัญชี LINE เพื่อเข้าสู่ระบบ หากมีบัญชีร้านอยู่แล้ว ให้ใช้วิธีเดิมเพื่อดูประวัติการซื้อ</small>
+  <p hidden role="alert" id="line-error"></p>
+</div>}
+<style>
+  .line-login { margin: 14px 0; }
+  #line-signin { background: #06c755; color: #072a18; font-weight: 800; min-height: 48px; }
+  .line-login small { display:block; margin-top:6px; color:#4c555d; }
+</style>
+<script>
+  import { startLineSignIn, safeNextPath } from '../lib/customer-auth'
+  const button = document.querySelector<HTMLButtonElement>('#line-signin')
+  if (button) {
+    button.onclick = () => {
+      button.disabled = true
+      try { startLineSignIn(safeNextPath(new URLSearchParams(location.search).get('next'))) }
+      catch {
+        button.disabled = false
+        const error = document.getElementById('line-error')!
+        error.hidden = false
+        error.textContent = 'เปิด LINE ไม่สำเร็จ ลองใช้ Google หรืออีเมลได้ครับ'
+      }
+    }
+    window.addEventListener('pageshow', () => {button.disabled = false})
+  }
+</script>
