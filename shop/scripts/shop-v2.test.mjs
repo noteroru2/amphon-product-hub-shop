@@ -93,6 +93,9 @@ test('LINE authorization is opt-in and keeps redirects on the shop',()=>{
   const file='../src/lib/customer-auth.ts'
   assert.throws(()=>moduleFor(file,bindings).startLineSignIn(),/unavailable/)
   assert.equal(target,undefined)
+  const production=s=>s.replaceAll('import.meta.env.PUBLIC_SITE_URL',"'https://shop.amphon.co.th'")
+  assert.equal(moduleFor(file,bindings,production).lineLoginEnabled,true)
+  assert.equal(moduleFor(file,bindings,s=>production(s).replaceAll('import.meta.env.PUBLIC_SHOP_LINE_LOGIN',"'false'")).lineLoginEnabled,false)
   const api=moduleFor(file,bindings,s=>s.replaceAll('import.meta.env.PUBLIC_SHOP_LINE_LOGIN',"'true'"))
   api.startLineSignIn('/checkout/?sku=qa')
   assert.equal(target.pathname,'/auth/v1/authorize')

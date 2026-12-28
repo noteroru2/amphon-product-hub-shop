@@ -244,9 +244,13 @@ export function startGoogleSignIn(nextPath = '/account/') {
   location.assign(authorize.toString())
 }
 
+// The release workflow supplies PUBLIC_SITE_URL. An explicit override wins on any build.
+export const lineLoginEnabled = import.meta.env.PUBLIC_SHOP_LINE_LOGIN === 'true' ||
+  (!import.meta.env.PUBLIC_SHOP_LINE_LOGIN && import.meta.env.PUBLIC_SITE_URL === 'https://shop.amphon.co.th')
+
 // Supabase holds the LINE client secret and handles OAuth state and the code exchange.
 export function startLineSignIn(nextPath = '/account/') {
-  if (import.meta.env.PUBLIC_SHOP_LINE_LOGIN !== 'true') throw new Error('LINE login unavailable')
+  if (!lineLoginEnabled) throw new Error('LINE login unavailable')
   const { url } = authConfig()
   setPendingOAuth('signin', nextPath)
   const authorize = new URL(`${url}/auth/v1/authorize`)

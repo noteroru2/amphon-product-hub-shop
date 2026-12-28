@@ -1,5 +1,5 @@
 ---
-const enabled = import.meta.env.PUBLIC_SHOP_LINE_LOGIN === 'true'
+import { lineLoginEnabled as enabled } from '../lib/customer-auth'
 ---
 {enabled && <div class="line-login">
   <button id="line-signin" type="button" class="button button-wide">เข้าสู่ระบบด้วย LINE</button>

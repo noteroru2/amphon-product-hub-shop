@@ -145,7 +145,7 @@ const turnstileEnabled = Boolean(settings?.checkout?.turnstileEnabled && setting
     const label = method() === 'STRIPE' ? 'ชำระด้วยบัตร' : method() === 'PROMPTPAY' ? 'สร้าง QR' : 'ยืนยันคำสั่งซื้อ'
     submit.textContent = pending ? 'มีคำสั่งซื้อแล้ว · ดูรายการด้านบน' : !memberPolicyLoaded ? 'กำลังตรวจสอบบัญชี…' : cartValid ? label + ' ' + money(subtotal + fee()) : 'ตรวจสอบตะกร้า'
     const hint = document.getElementById('payment-hint')
-    if (hint) hint.textContent = method() === 'STRIPE' ? 'กรอกบัตรที่หน้า Stripe หรือเลือก Apple Pay หากปรากฏบนอุปกรณ์ของคุณ' : method() === 'PROMPTPAY' ? 'สแกน QR ด้วยแอปธนาคาร แล้วกลับมาตรวจสอบสถานะ' : ''
+    if (hint) hint.textContent = method() === 'STRIPE' ? 'กรอกข้อมูลบัตรที่หน้า Stripe แล้วทำตามขั้นตอนยืนยันของธนาคาร' : method() === 'PROMPTPAY' ? 'สแกน QR ด้วยแอปธนาคาร แล้วกลับมาตรวจสอบสถานะ' : ''
     const total = document.getElementById('total')
     if (total) total.textContent = 'ค่าส่ง ' + money(fee()) + ' · รวม ' + money(subtotal + fee())
   }
