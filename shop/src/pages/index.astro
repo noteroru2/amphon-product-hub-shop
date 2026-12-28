@@ -1,4 +1,6 @@
 ---
+import Glyph from '../components/Glyph.astro'
+import {conflictingChip,coverOf, jobs, matchesJob, nameOf} from '../lib/shop-v3'
 import BuyingResources from '../components/BuyingResources.astro'
 import ProductCard from '../components/ProductCard.astro'
 import BaseLayout from '../layouts/BaseLayout.astro'
@@ -14,6 +16,7 @@ import { MERCHANT_CONTACT } from '../config/merchant-identity'
 
 Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=15, must-revalidate')
 
+let available: StoreProduct[] = []
 let products: StoreProduct[] = []
 let indexSpecPages: SpecPage[] = []
 let homeCategories = catalogCategories.filter((category) => category.indexPolicy === 'INDEX')
@@ -21,6 +24,7 @@ let apiError = false
 try {
   const allProducts = await getAllStoreProducts()
   const currentProducts = allProducts.filter((product) => product.status === 'published' && product.availability === 'available' && product.price > 0)
+  available = currentProducts
   products = currentProducts.slice(0, 16)
   homeCategories = catalogCategories.filter((category) =>
     categoryIsEffectivelyIndexable(category, categoryStockStateFromProducts(category.slug, allProducts)),
@@ -99,40 +103,55 @@ schema.push({
   })),
 })
 
-const categoryLooks: Record<string, { icon: string; note: string }> = {
-  notebooks: { icon: '💻', note: 'เรียน • ทำงาน • พกไปใช้ข้างนอก' },
-  macbooks: { icon: '🍎', note: 'MacBook Air • Apple Silicon • Intel' },
-  'gaming-laptops': { icon: '🎮', note: 'Gaming Laptop • GPU แยก • จอ Hz สูง' },
-  'desktop-pcs': { icon: '🖥️', note: 'งานออฟฟิศ • อัปเกรด • ใช้งานทั่วไป' },
-  'gaming-pcs': { icon: '🕹️', note: 'PC Gaming • การ์ดจอแยก • อัปเกรดต่อ' },
-  iphones: { icon: '📱', note: 'ดูรุ่น ความจุ แบต และสภาพเครื่อง' },
-  smartphones: { icon: '📲', note: 'Android หลายงบ หลายสเปก' },
-  tablets: { icon: '✍️', note: 'เรียน • จดงาน • วาดรูป • ดูหนัง' },
-  monitors: { icon: '🖥', note: 'ทำงาน • เกม • ต่อเป็นจอเสริม' },
-  cameras: { icon: '📷', note: 'กล้องและอุปกรณ์ถ่ายภาพมือสอง' },
-  'gaming-consoles': { icon: '🎮', note: 'เครื่องเกม จอย และชุดพร้อมเล่น' },
-}
+const featured = available.filter(p=>p.categorySlug==='gaming-laptops' && p.price<=20000 && coverOf(p))
+  .sort((a,b)=>b.price-a.price)[0]
+const spotlight = featured || available.find(p=>p.categorySlug==='macbooks' && coverOf(p)) || available.find(coverOf)
+const shortcuts = catalogCategories.filter(c=>available.some(p=>p.categorySlug===c.slug)).slice(0,9)
+const popular = ['gaming-laptops','macbooks','notebooks','gaming-pcs'].flatMap(slug=>available.filter(p=>p.categorySlug===slug && !products.includes(p) && p!==spotlight && coverOf(p) && !conflictingChip(p)).slice(0,1))
 ---
 <BaseLayout title={title} description={description} canonicalPath="/" jsonLd={schema}>
-  <section class="container v2-intro">
-    <h1>สินค้าไอทีมือสองออนไลน์</h1>
-    <p>ดูรูปจริง เช็กสเปกและตำหนิ แล้วซื้อได้ทันที</p>
-    <nav class="v2-budgets" aria-label="เลือกตามงบประมาณ">
-      <a href="/choose/">เลือกสเปกและเทียบรุ่น</a>
-      {[5000,10000,15000,25000].map(n => <a href={`/choose/?max=${n}`}>ไม่เกิน ฿{n.toLocaleString('en-US')}</a>)}
-      <a href="/choose/?min=25000">฿25,000 ขึ้นไป</a>
-      <a href="#shop-categories">ทุกหมวด</a>
+  <section class="container v3-home">
+    <h1 class="v3-hidden">สินค้าไอทีมือสองออนไลน์</h1>
+    {spotlight && <div class="v3-hero">
+      <div class="v3-copy">
+        <div class="v3-kicker"><i></i> AMPHON PICKS</div>
+        <h2>{featured ? <>โน้ตบุ๊กเกมมิ่ง<br/>งบไม่เกิน <em>฿20,000</em></> : <>ไอทีมือสอง<br/><em>ดูเครื่องจริงก่อนซื้อ</em></>}</h2>
+        <p>ดูรูปจริง เช็กสเปกและตำหนิก่อนตัดสินใจ</p>
+        <a href={featured?'/choose/?category=gaming-laptops&max=20000':'/choose/'}>{featured?'ดูรุ่นในงบ':'เลือกสินค้า'} <Glyph name="arrow" size={18}/></a>
+      </div>
+      <a class="v3-feature" href={productPath(spotlight)} data-shop-select data-sku={spotlight.sku} data-price={spotlight.price} data-title={spotlight.title} data-category={spotlight.categorySlug}>
+        <img src={coverOf(spotlight)?.url} width="720" height="520" fetchpriority="high" alt={spotlight.title}/>
+        <span><b>{nameOf(spotlight)}</b> ฿{spotlight.price.toLocaleString('en-US')} <Glyph name="arrow" size={16}/></span>
+      </a>
+    </div>}
+    <nav class="v3-categories" aria-label="เลือกหมวดสินค้า">
+      {shortcuts.map(c=><a href={'/'+c.slug+'/'}><Glyph name={c.slug} size={28}/>{c.navName}</a>)}
+      <a href="#shop-categories"><Glyph name="grid" size={26}/>ทุกหมวด</a>
     </nav>
+    <div class="v3-find">
+      <h2>เลือกให้ตรงงาน</h2>
+      <nav class="v3-options" aria-label="เลือกตามการใช้งาน">
+        {jobs.filter(j=>available.some(p=>matchesJob(p,j.id))).map(j=><a data-job={j.id} href={'/choose/?use='+j.id}>{j.name}</a>)}
+      </nav>
+      <details><summary>เลือกตามงบ</summary><div>
+        {[5000,10000,15000,20000,25000].map(n => <a href={`/choose/?max=${n}`}>ไม่เกิน ฿{n.toLocaleString('en-US')}</a>)}
+        <a href="/choose/?min=25000">฿25,000 ขึ้นไป</a>
+      </div></details>
+    </div>
   </section>
+  {popular.length===4 && <section class="container v3-picks">
+    <div class="v3-heading"><h2>คอมและโน้ตบุ๊กแนะนำ</h2><a href="/choose/">เลือกสเปก <Glyph name="arrow" size={18}/></a></div>
+    <div class="product-grid">{popular.map((product,i)=><ProductCard product={product} priority={i<2}/>)}</div>
+  </section>}
 
   <section class="section home-product-showcase" id="latest-products">
     <div class="container">
       <div class="section-head human-section-head">
         <div><h2>สินค้าเข้าใหม่</h2></div>
-        <a class="section-link" href="/new-arrivals/">ดูสินค้าเข้าใหม่ทั้งหมด →</a>
+        <a class="section-link" href="/new-arrivals/" aria-label="ดูสินค้าเข้าใหม่ทั้งหมด">ดูทั้งหมด →</a>
       </div>
       {products.length ? (
-        <div class="product-grid home-product-grid">{products.map((product, index) => <ProductCard product={product} priority={index === 0} />)}</div>
+        <div class="product-grid home-product-grid">{products.map((product, index) => <ProductCard product={product} priority={!spotlight && index === 0} />)}</div>
       ) : (
         <div class="empty human-empty">
           {apiError ? 'ตอนนี้โหลดรายการสินค้าไม่สำเร็จ ลองเข้ามาใหม่อีกครั้งในอีกสักครู่ครับ' : 'ตอนนี้ยังไม่มีของใหม่ลงหน้าเว็บ ลองแวะกลับมาดูอีกครั้งครับ'}
@@ -147,16 +166,13 @@ const categoryLooks: Record<string, { icon: string; note: string }> = {
         <div><div class="eyebrow">กำลังหาอะไรอยู่?</div><h2>เลือกตามของที่อยากได้</h2><p class="muted">กดเข้าหมวดแล้วค่อยไล่ดูของที่มีจริงตอนนี้ได้เลย</p></div>
       </div>
       <div class="category-grid storefront-category-grid">
-        {homeCategories.map((category) => {
-          const look = categoryLooks[category.slug] || { icon: '•', note: 'ดูสินค้าที่มีในหมวดนี้' }
-          return (
-            <a class="category-card storefront-category-card" href={`/${category.slug}/`}>
-              <span class="storefront-category-icon" aria-hidden="true">{look.icon}</span>
-              <strong>{category.name}</strong>
-              <span class="storefront-category-note">{look.note}</span>
-              <span class="storefront-category-link">เข้าไปดู →</span>
-            </a>
-          )
+        {catalogCategories.filter(c=>homeCategories.includes(c)||available.some(p=>p.categorySlug===c.slug)).map(category=>{
+          const items=available.filter(p=>p.categorySlug===category.slug)
+          const sample=items.find(coverOf)
+          return <a class="v3-cat" href={'/'+category.slug+'/'}>
+            {sample ? <img src={coverOf(sample)?.url} alt="" width="76" height="66" loading="lazy"/> : <Glyph name={category.slug}/>}
+            <div><strong>{category.name}</strong><small>{items.length?items.length+' รายการพร้อมขาย':'ดูรายละเอียดหมวด'}</small></div>
+          </a>
         })}
       </div>
     </div>

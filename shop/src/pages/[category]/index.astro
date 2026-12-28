@@ -118,7 +118,7 @@ if (searchIntent?.faqs.length) {
     <ol><li><a href="/">หน้าแรก</a></li><li>{category.name}</li></ol>
   </div>
 
-  <section class="hero category-hero">
+  <section class="hero category-hero v3-category">
     <div class="container">
       <div class="eyebrow">เลือกของที่เหมาะกับคุณ</div>
       <h1>{category.h1}</h1>
@@ -127,6 +127,27 @@ if (searchIntent?.faqs.length) {
         <span class="category-status-pill">{currentStockCount > 0 ? `ตอนนี้มี ${currentStockCount} รายการ` : 'ของหมวดนี้เข้าเป็นรอบ ๆ'}</span>
         <span>ของมือสองเปลี่ยนเร็ว ถ้าเจอตัวที่ชอบแนะนำเปิดดูรายละเอียดไว้ก่อน</span>
       </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head human-section-head" hidden={products.length>0}>
+        <div>
+          <div class="eyebrow">ของที่มีตอนนี้</div>
+          <h2>{currentStockCount ? 'เลือกจากสินค้าที่พร้อมขาย' : 'ตอนนี้ยังไม่มีของในหมวดนี้'}</h2>
+          <p class="muted">{currentStockCount ? `มี ${currentStockCount} รายการ ลองกดดูรูปและรายละเอียดของแต่ละเครื่องได้เลย` : 'ของมือสองเข้าร้านไม่พร้อมกันทุกหมวด แวะกลับมาดูได้เรื่อย ๆ ครับ'}</p>
+        </div>
+      </div>
+      {products.length ? (<>
+        <div class="v3-sort">
+          <a href={'/choose/?category='+category.slug}>กรองสเปกและงบ →</a>
+          <select aria-label="เรียงสินค้าในหน้านี้" id="order-grid"><option value="">เข้าใหม่</option><option value="low">ราคา ต่ำไปสูง</option><option value="high">ราคา สูงไปต่ำ</option></select>
+        </div>
+        <div class="product-grid" id="category-grid">{products.map((product, index) => <ProductCard product={product} priority={index === 0} />)}</div></>
+      ) : (
+        <div class="empty human-empty">{apiError ? 'ตอนนี้โหลดรายการสินค้าไม่สำเร็จ ลองรีเฟรชอีกครั้งในอีกสักครู่ครับ' : 'ยังไม่มีของพร้อมขายในหมวดนี้ตอนนี้ แต่หมวดนี้ยังเปิดไว้เพราะมีสินค้าเข้าหมุนเวียนเป็นระยะครับ'}</div>
+      )}
     </div>
   </section>
 
@@ -142,23 +163,6 @@ if (searchIntent?.faqs.length) {
       </div>
     </section>
   )}
-
-  <section class="section">
-    <div class="container">
-      <div class="section-head human-section-head">
-        <div>
-          <div class="eyebrow">ของที่มีตอนนี้</div>
-          <h2>{currentStockCount ? 'เลือกจากสินค้าที่พร้อมขาย' : 'ตอนนี้ยังไม่มีของในหมวดนี้'}</h2>
-          <p class="muted">{currentStockCount ? `มี ${currentStockCount} รายการ ลองกดดูรูปและรายละเอียดของแต่ละเครื่องได้เลย` : 'ของมือสองเข้าร้านไม่พร้อมกันทุกหมวด แวะกลับมาดูได้เรื่อย ๆ ครับ'}</p>
-        </div>
-      </div>
-      {products.length ? (
-        <div class="product-grid">{products.map((product, index) => <ProductCard product={product} priority={index === 0} />)}</div>
-      ) : (
-        <div class="empty human-empty">{apiError ? 'ตอนนี้โหลดรายการสินค้าไม่สำเร็จ ลองรีเฟรชอีกครั้งในอีกสักครู่ครับ' : 'ยังไม่มีของพร้อมขายในหมวดนี้ตอนนี้ แต่หมวดนี้ยังเปิดไว้เพราะมีสินค้าเข้าหมุนเวียนเป็นระยะครับ'}</div>
-      )}
-    </div>
-  </section>
 
   {soldProducts.length > 0 && (
     <section class="section sold-product-archive" aria-labelledby="sold-products-title">
@@ -242,3 +246,18 @@ if (searchIntent?.faqs.length) {
     </section>
   )}
 </BaseLayout>
+
+<script>
+const grid=document.getElementById('category-grid')
+const sort=document.querySelector<HTMLSelectElement>('#order-grid')
+if(grid&&sort){
+ const cards=Array.from(grid.querySelectorAll<HTMLElement>('.v3-card'))
+ const reorder=()=>{
+   const list=[...cards]
+   if(sort.value)list.sort((a,b)=>(Number(a.dataset.amount)-Number(b.dataset.amount))*(sort.value==='low'?1:-1))
+   grid.replaceChildren(...list)
+ }
+ sort.onchange=reorder
+ window.addEventListener('pageshow',reorder)
+}
+</script>

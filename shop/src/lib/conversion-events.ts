@@ -3,7 +3,7 @@
  * contact text or personal details are sent. When GA4 is not configured this
  * only emits a local browser event for future integrations.
  */
-type CommerceName = 'buy_now' | 'login_start' | 'login_success' | 'add_payment_info' | 'checkout_error' | 'payment_cancel' | 'view_item' | 'select_item' | 'add_to_cart' | 'begin_checkout' | 'line_click' | 'purchase'
+type CommerceName = 'compare_view' | 'select_use' | 'filter_results' | 'buy_now' | 'login_start' | 'login_success' | 'add_payment_info' | 'checkout_error' | 'payment_cancel' | 'view_item' | 'select_item' | 'add_to_cart' | 'begin_checkout' | 'line_click' | 'purchase'
 type CommercePayload = {
   item_id?: string
   item_name?: string
@@ -24,7 +24,7 @@ export function trackShopEvent(event: CommerceName, payload: CommercePayload = {
   ) as CommercePayload
   const detail = { event, ...normalized }
   const endpoint = import.meta.env.PUBLIC_AMPHON_STORE_API
-  if (endpoint && event !== 'purchase' && navigator.doNotTrack !== '1' && location.hostname === 'shop.amphon.co.th') {
+  if (endpoint && !['compare_view','select_use','filter_results'].includes(event) && event !== 'purchase' && navigator.doNotTrack !== '1' && location.hostname === 'shop.amphon.co.th') {
     const rail = payload.source === 'STRIPE' ? 'CARD' : payload.source === 'PROMPTPAY' ? 'PROMPTPAY' : 'OTHER'
     void fetch(endpoint.replace(/\/$/, '') + '/event', {
       method:'POST', keepalive:true, credentials:'omit', referrerPolicy:'no-referrer',
@@ -33,7 +33,7 @@ export function trackShopEvent(event: CommerceName, payload: CommercePayload = {
   }
   const state = window as Window & { dataLayer?: Record<string, unknown>[] }
   if (Array.isArray(state.dataLayer)) {
-    if (event === 'line_click') state.dataLayer.push(detail)
+    if (event === 'line_click' || event === 'select_use') state.dataLayer.push(detail)
     else {
       const { source: _source, ...fields } = normalized
       const data = 'items' in fields ? fields : {

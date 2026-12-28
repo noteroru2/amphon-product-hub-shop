@@ -12,6 +12,8 @@ import '../styles/line-first.css'
 import '../styles/mobile-polish.css'
 import '../styles/search-performance.css'
 import '../styles/shop-v2.css'
+import '../styles/shop-v3.css'
+import Glyph from '../components/Glyph.astro'
 
 interface Props {
   title: string
@@ -80,13 +82,13 @@ const schemas = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : []
     {productMeta && <meta property="product:condition" content={productMeta.condition} />}
     {schemas.map((schema) => <script type="application/ld+json" set:html={JSON.stringify(schema)} />)}
   </head>
-  <body data-line-url={primaryLineUrl} data-line-id={primaryLineId}>
+  <body class="shop3" data-line-url={primaryLineUrl} data-line-id={primaryLineId}>
     <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
     <header class="site-header">
       <div class="container header-row">
         <a class="logo" href="/" aria-label="AMPHON SHOP หน้าแรก">
           <img class="logo-mark amphon-logo-image" src="/amphon-mark.svg" width="38" height="38" alt="" decoding="async" />
-          <span>AMPHON SHOP</span>
+          <span>AMPHON <b>SHOP</b></span>
         </a>
         <nav class="nav" aria-label="หมวดสินค้าหลัก">
           <a href="/choose/">เลือกสเปก</a><a href="/choose/?saved=1">รายการโปรด</a><a href="/new-arrivals/">สินค้าเข้าใหม่</a>
@@ -95,23 +97,27 @@ const schemas = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : []
           ))}
         </nav>
         <div class="header-actions">
+          <a href="/choose/?saved=1" class="v3-saved" aria-label="รายการโปรด"><Glyph name="heart"/></a>
           <a class="header-line-link" href={primaryLineUrl} target="_blank" rel="nofollow noopener" aria-label={`สั่งซื้อผ่าน LINE ${primaryLineId}`}>สั่งซื้อผ่าน LINE {primaryLineId}</a>
-          <a class="account-link" href="/account/" aria-label="บัญชีของฉัน">บัญชี</a>
+          <a class="account-link" href="/account/" aria-label="บัญชีของฉัน"><Glyph name="user"/><span>บัญชี</span></a>
           <a class="account-link orders-link" href="/account/orders/" aria-label="รายการสั่งซื้อของฉัน">รายการสั่งซื้อ</a>
-          <a class="cart-link" href="/cart/" aria-label="ตะกร้าสินค้า">ตะกร้า <span id="cart-count">0</span></a>
+          <a class="cart-link" href="/cart/" aria-label="ตะกร้าสินค้า"><Glyph name="cart"/><span id="cart-count">0</span></a>
         </div>
       </div>
       <div class="container header-search-row">
         <form class="header-search-form" role="search" action="/search/" method="get">
           <label for="header-search-query">ค้นหาสินค้าไอทีมือสอง</label>
           <input id="header-search-query" type="search" name="q" minlength="2" maxlength="80" required placeholder="ค้นหาชื่อรุ่น แบรนด์ หรือรหัสสินค้า" aria-label="ค้นหาสินค้า AMPHON SHOP" autocomplete="off" />
-          <button type="submit" aria-label="ค้นหาสินค้า">ค้นหา</button>
+          <button type="submit" aria-label="ค้นหาสินค้า"><Glyph name="search"/></button>
         </form>
       </div>
     </header>
     <main id="main-content">
       <slot />
     </main>
+    <aside id="compare-dock" hidden aria-label="เทียบสินค้า">
+      <span role="status"></span><button type="button">ล้าง</button><a href="/choose/">ดูตาราง →</a>
+    </aside>
     <footer class="site-footer">
       <div class="container footer-row">
         <div>
@@ -148,6 +154,8 @@ const schemas = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : []
       import { CART_EVENT, readCartSkus } from '../lib/cart'
       import { initSeoAttribution } from '../lib/seo-attribution'
       import { trackShopEvent } from '../lib/conversion-events'
+      import { initSelection } from '../lib/selection'
+      initSelection()
       initSeoAttribution()
       document.addEventListener('click', (event) => {
         const target = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-shop-select]') : null
@@ -176,13 +184,20 @@ const schemas = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : []
           const render = () => {
             const active = !!localStorage.getItem(key)
             button.setAttribute('aria-pressed',String(active))
+            if (button.classList.contains('v3-heart')) return
             button.textContent = active ? '♥ บันทึกแล้ว' : '♡ เก็บไว้ดู'
           }
           render()
           button.onclick = () => {
+            try {
             if (localStorage.getItem(key)) localStorage.removeItem(key)
             else localStorage.setItem(key,'1')
             render()
+            if (location.pathname==='/choose/' && new URLSearchParams(location.search).has('saved')) {
+              button.closest<HTMLElement>('[data-choice]')?.setAttribute('hidden','')
+              document.dispatchEvent(new Event('shop-saved-change'))
+            }
+            } catch { button.hidden=true }
           }
         } catch { button.hidden = true }
       })

@@ -1,4 +1,5 @@
 ---
+import ProductCard from '../../components/ProductCard.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import BuybackCTA from '../../components/BuybackCTA.astro'
 import { primaryLineId, primaryLineUrl } from '../../lib/contact'
@@ -13,6 +14,8 @@ import {
   productPath,
   productSegment,
 } from '../../lib/seo'
+import Glyph from '../../components/Glyph.astro'
+import { nameOf,highlights } from '../../lib/shop-v3'
 import { groupPublicSpecs, imageRoleLabel, productEvidence, productImageSeoText } from '../../lib/product-trust'
 import { matchesSpecPage } from '../../lib/spec-seo'
 import {
@@ -303,11 +306,17 @@ if (product && evidence?.hasProductEvidence) {
                 {galleryImages.length > 1 && (
                   <button class="gallery-nav gallery-prev" type="button" data-gallery-prev aria-label="ดูรูปก่อนหน้า">‹</button>
                 )}
+                <button class="v3-zoom" type="button" aria-label="ขยายรูป"><Glyph name="zoom"/></button>
+                <dialog class="v3-view" aria-label="ดูรูปขนาดใหญ่">
+                  <form method="dialog"><button aria-label="ปิดรูปภาพ">×</button></form>
+                  <img alt="" />
+                  <div><button type="button" data-back aria-label="รูปก่อนหน้า">‹</button><span aria-live="polite"></span><button type="button" data-forward aria-label="รูปถัดไป">›</button></div>
+                </dialog>
                 <figure class="product-photo gallery-main-photo">
                   <img
                     src={galleryImages[0].url}
                     alt={productImageSeoText(product, galleryImages[0], 0).alt}
-                    loading="eager"
+                    loading="eager" fetchpriority="high" width={galleryImages[0].width || 800} height={galleryImages[0].height || 600}
                     decoding="async"
                     data-gallery-main
                   />
@@ -347,24 +356,25 @@ if (product && evidence?.hasProductEvidence) {
             <span class:list={['badge', product.availability !== 'available' && 'badge-reserved']}>{availabilityLabel}</span>
             <span class="trust-pill">{conditionLabel}</span>
           </div>
-          <h1 class="product-h1">{product.title}</h1>
+          <h1 class="product-h1">{nameOf(product)}</h1>
           <div class="muted">รหัสสินค้า: {product.sku}</div>
 
           <div class="price-large">{product.availability === 'out_of_stock' && <span class="muted">ราคาล่าสุด </span>}{formatPrice(product.price)}</div>
 
-          {groups.core.length > 0 && <dl class="v2-specs">
-            {groups.core.slice(0,6).map(([key,value]) => <div><dt>{key}</dt><dd>{value}</dd></div>)}
-          </dl>}
-          {product.defects && <p class="v2-defect"><strong>สภาพและตำหนิ</strong> {product.defects}</p>}
-          <div class="v2-tools"><button type="button" data-save-sku={product.sku}>♡ เก็บไว้ดู</button>
-          <a href={`/choose/?compare=${encodeURIComponent(product.sku)}`}>เทียบรุ่น</a></div>
-          <div class="trust-summary-grid" aria-label="สรุปข้อมูลสินค้า">
-            <div><span>สภาพ</span><strong>{product.conditionPercent !== null && product.conditionPercent !== undefined ? `${product.conditionPercent}%` : 'ดูด้านล่าง'}</strong></div>
-            <div><span>รูปจริง</span><strong>{evidence?.imageCount || 0} รูป</strong></div>
-            <div><span>ประกัน</span><strong>{warrantyDate || 'ยังไม่ระบุ'}</strong></div>
-            <div><span>ผลตรวจจริง</span><strong>{evidence?.hasProductEvidence ? `${evidence.evidenceFieldCount} จุด` : updatedDate || 'ยังไม่บันทึก'}</strong></div>
+          <div class="v3-summary">{highlights(product).map(line=><strong>{line}</strong>)}</div>
+          <div class="v3-proof">
+            <div><b>สภาพและตำหนิ</b> {product.defects || 'ยังไม่มีรายละเอียดตำหนิ'}
+              {defectImages.length>0&&<button data-defect={galleryImages.findIndex(i=>i.role==='defect')}>ดูรูปตำหนิ →</button>}
+            </div>
+            {evidence?.hasProductEvidence ? <a href="#product-evidence">ดูผลตรวจ{evidence.evidenceFieldCount?' '+evidence.evidenceFieldCount+' จุด':''} {inspectionDate&&' · '+inspectionDate} →</a> : <div>ยังไม่มีผลตรวจเพิ่มเติม</div>}
+            <div><b>ประกัน</b> {warrantyDate?'ถึง '+warrantyDate:'ยังไม่ระบุวันหมดประกัน'}</div>
+            <div><b>อุปกรณ์</b> {groups.accessories.length?<a href="#included-items">ดูรายการที่ได้รับ →</a>:'สอบถามร้านก่อนซื้อ'}</div>
           </div>
-
+          {groups.core.length > 0 && <details class="v3-more"><summary>สเปกหลัก</summary><dl class="v2-specs">
+            {groups.core.slice(0,6).map(([key,value]) => <div><dt>{key}</dt><dd>{value}</dd></div>)}
+          </dl></details>}
+          {product.availability==='available'&& <div class="v2-tools"><button type="button" data-save-sku={product.sku}>♡ เก็บไว้ดู</button>
+          <button type="button" data-pick={product.sku} data-model={nameOf(product)} aria-pressed="false">เทียบรุ่น</button></div>}
           <div class="chips product-quick-links" aria-label="ไปยังข้อมูลสำคัญของสินค้า">
             <a class="button button-secondary" href="#condition">ดูสภาพ</a>
             {evidence?.hasProductEvidence && <a class="button button-secondary" href="#product-evidence">ผลตรวจเครื่องจริง</a>}
@@ -379,14 +389,14 @@ if (product && evidence?.hasProductEvidence) {
                   <a class="button button-primary v2-buy" href={`/checkout/?buy=${encodeURIComponent(product.sku)}`}>ซื้อเลย</a>
                   <button id="add-to-cart" class="button button-secondary button-wide web-purchase-secondary" type="button" data-sku={product.sku} aria-label="ใส่ตะกร้า (ชำระผ่านเว็บ)">ใส่ตะกร้า</button>
                   <a class="button button-secondary button-wide web-purchase-secondary" href="/cart/">ไปตะกร้า / ชำระผ่านเว็บ</a>
-                  <p id="cart-message" class="microcopy">ระบบจะตรวจสต๊อกอีกครั้งก่อนชำระเงิน</p>
+                  <p id="cart-message" role="status" class="microcopy">ระบบจะตรวจสต๊อกอีกครั้งก่อนชำระเงิน</p>
                 </>
               ) : (
                 <>
                   {phoneHref && <a class="button button-secondary button-wide" href={phoneHref}>โทรถามร้าน</a>}
                 </>
               )}
-              <a class="button v2-line" href={lineUrl} aria-label={`สอบถามผ่าน LINE ${lineId}`} rel="nofollow noopener" target="_blank">LINE</a>
+              <a class="button v2-line" href={lineUrl} aria-label={`สอบถามผ่าน LINE ${lineId}`} rel="nofollow noopener" target="_blank">ถาม LINE</a>
             </div>
           )}
 
@@ -431,7 +441,7 @@ if (product && evidence?.hasProductEvidence) {
                   {inspectionDate && <p><strong>วันที่ตรวจ:</strong> {inspectionDate}</p>}
                   {evidence.inspectionResult && <p><strong>ผลตรวจโดยรวม:</strong> {evidence.inspectionResult}</p>}
                   <p>มีข้อมูลผลตรวจที่บันทึกไว้ <strong>{evidence.evidenceFieldCount} จุด</strong>{evidence.evidenceImageCount ? ` และรูปหลักฐาน ${evidence.evidenceImageCount} รูป` : ''}</p>
-                  <a class="inline-link" href="#product-evidence">ดู Product Evidence ของเครื่องนี้</a>
+                  <a class="inline-link" href="#product-evidence">ดูรายละเอียดผลตรวจ</a>
                 </>
               ) : groups.condition.length ? <dl class="compact-specs">
                 {groups.condition.slice(0, 5).map(([key, value]) => <div><dt>{key}</dt><dd>{value}</dd></div>)}
@@ -440,7 +450,7 @@ if (product && evidence?.hasProductEvidence) {
 
             <article class="panel trust-card">
               <h3>ของที่ได้ไปด้วย</h3>
-              {groups.accessories.length ? <dl class="compact-specs">
+              <span id="included-items"></span>{groups.accessories.length ? <dl class="compact-specs">
                 {groups.accessories.map(([key, value]) => <div><dt>{key}</dt><dd>{value}</dd></div>)}
               </dl> : <p class="muted">ยังไม่ได้ลงรายการอุปกรณ์เพิ่มเติม ถ้าส่วนนี้สำคัญกับคุณ ทักร้านให้ยืนยันก่อนสั่งได้ครับ</p>}
               {accessoryImages.length > 0 && <p class="evidence-note">มีรูปอุปกรณ์ให้ดู {accessoryImages.length} รูปในแกลเลอรี</p>}
@@ -584,19 +594,7 @@ if (product && evidence?.hasProductEvidence) {
             <div><div class="eyebrow">เผื่ออยากเทียบ</div><h2>{product.availability === 'out_of_stock' ? 'ถ้าชิ้นนี้ขายแล้ว ลองดูตัวเหล่านี้' : 'ถ้ากำลังเทียบ ลองดูตัวเหล่านี้'}</h2></div>
           </div>
           <div class="product-grid">
-            {relatedProducts.map((item) => (
-              <a class="product-card" href={productPath(item)}>
-                <div class="product-image">
-                  {item.images[0]?.url ? <img src={item.images[0].url} alt={item.images[0] ? productImageSeoText(item, item.images[0], 0).alt : `${item.title} มือสอง`} loading="lazy" decoding="async" /> : <span class="product-placeholder">ยังไม่มีรูป</span>}
-                </div>
-                <div class="product-body">
-                  <span class="badge">พร้อมขาย</span>
-                  <h3 class="product-title">{item.title}</h3>
-                  <div class="product-meta">รหัสสินค้า {item.sku}</div>
-                  <div class="product-price">{formatPrice(item.price)}</div>
-                </div>
-              </a>
-            ))}
+            {relatedProducts.map(item=><ProductCard product={item}/>)}
           </div>
         </div>
       </section>}
@@ -675,19 +673,46 @@ if (product && evidence?.hasProductEvidence) {
         item.classList.toggle('active', selected)
         item.setAttribute('aria-current', selected ? 'true' : 'false')
       })
-      thumb.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+      const rail=thumb.parentElement
+      if(rail)rail.scrollLeft=thumb.offsetLeft-rail.offsetLeft-(rail.clientWidth-thumb.offsetWidth)/2
     }
 
     thumbs.forEach((thumb, index) => thumb.addEventListener('click', () => selectImage(index)))
     prev?.addEventListener('click', () => selectImage(active - 1))
     next?.addEventListener('click', () => selectImage(active + 1))
 
+    const dialog=gallery.querySelector<HTMLDialogElement>('.v3-view')
+    if (main && dialog) {
+      const large=dialog.querySelector('img')!
+      function display(index:number){
+        if(!main||!dialog)return
+        if(thumbs.length)selectImage(index)
+        dialog.scrollTo(0,0)
+        large.src=main.src
+        large.alt=main.alt
+        large.classList.remove('enlarge')
+        dialog.querySelector('span')!.textContent=counter?.textContent||'1 / 1'
+        if(!dialog.open)dialog.showModal()
+      }
+      gallery.querySelector<HTMLButtonElement>('.v3-zoom')!.onclick=()=>display(active)
+      main.onclick=()=>display(active)
+      large.onclick=()=>large.classList.toggle('enlarge')
+      dialog.querySelector<HTMLButtonElement>('[data-back]')!.onclick=()=>display(active-1)
+      dialog.querySelector<HTMLButtonElement>('[data-forward]')!.onclick=()=>display(active+1)
+      if(thumbs.length<2)dialog.querySelector('div')!.hidden=true
+      dialog.onkeydown=e=>{
+        if(e.key==='ArrowRight')display(active+1)
+        if(e.key==='ArrowLeft')display(active-1)
+      }
+      const defect=document.querySelector<HTMLButtonElement>('[data-defect]')
+      if(defect)defect.onclick=()=>display(Number(defect.dataset.defect))
+    }
     let touchStartX: number | null = null
     stage?.addEventListener('touchstart', (event) => {
       touchStartX = event.touches[0]?.clientX ?? null
     }, { passive: true })
     stage?.addEventListener('touchend', (event) => {
-      if (touchStartX === null) return
+      if (dialog?.open || touchStartX === null) return
       const touchEndX = event.changedTouches[0]?.clientX ?? touchStartX
       const delta = touchEndX - touchStartX
       touchStartX = null

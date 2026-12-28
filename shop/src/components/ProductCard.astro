@@ -2,34 +2,29 @@
 import type { StoreProduct } from '../lib/store-api'
 import { formatPrice, productPath } from '../lib/seo'
 import { productImageSeoText } from '../lib/product-trust'
-
-import { groupPublicSpecs } from '../lib/product-trust'
+import { highlights, nameOf, coverOf, ready } from '../lib/shop-v3'
+import Glyph from './Glyph.astro'
 interface Props { product: StoreProduct; priority?: boolean }
 const { product, priority = false } = Astro.props
-const cover = [...product.images].sort((a, b) => Number(b.isCover) - Number(a.isCover) || a.sortOrder - b.sortOrder)[0]
+const cover = coverOf(product)
+const lines = highlights(product)
+const available = ready(product)
 ---
-<a class="product-card" href={productPath(product)} data-shop-select data-sku={product.sku} data-title={product.title} data-price={product.price} data-category={product.categorySlug || product.category}>
-  <div class="product-image">
-    {cover?.url ? (
-      <img src={cover.url} alt={productImageSeoText(product, cover, 0).alt} width={cover.width || 640} height={cover.height || 480} sizes="(max-width: 720px) 50vw, (max-width: 1100px) 33vw, 280px" loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : 'auto'} decoding="async" />
-    ) : (
-      <span class="product-placeholder">ยังไม่มีรูป</span>
-    )}
-  </div>
-  <div class="product-body">
-    <div class="product-card-topline">
-      <span class:list={['badge', product.availability === 'reserved' && 'badge-reserved', product.availability === 'out_of_stock' && 'badge-out-of-stock']}>
-        {product.availability === 'out_of_stock' ? 'สินค้าหมด' : product.availability === 'reserved' ? 'จองแล้ว' : 'พร้อมขาย'}
-      </span>
-      <span class="product-image-count">รูปจริง {product.images.length} รูป</span>
+<div class="v3-card" data-choice={product.sku} data-amount={product.price}>
+  <a class="product-card" href={productPath(product)} data-shop-select data-sku={product.sku} data-title={product.title} data-price={product.price} data-category={product.categorySlug || product.category}>
+    <div class="product-image">
+      {cover?.url ? <img src={cover.url} alt={productImageSeoText(product, cover, 0).alt} width={cover.width || 640} height={cover.height || 480} sizes="(max-width: 720px) 50vw, (max-width: 1100px) 33vw, 280px" loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : 'auto'} decoding="async" /> : <span class="product-placeholder">ยังไม่มีรูป</span>}
+      {product.images.length>0 && <span class="v3-photos"><Glyph name="cameras" size={14}/>รูปจริง {product.images.length} รูป</span>}
     </div>
-    <h3 class="product-title">{product.title}</h3>
-    <div class="v2-key">{groupPublicSpecs(product).core.slice(0,3).map(([,v])=>v).join(' · ')}</div>
-    <div class="product-meta">
-      {[product.brand, product.model, product.conditionPercent ? `สภาพ ${product.conditionPercent}%` : null].filter(Boolean).join(' • ')}
+    <div class="product-body">
+      <span class:list={['v3-status',available && 'in-stock']}>{available?'พร้อมขาย':product.availability==='reserved'?'จองแล้ว':'สินค้าหมด'}</span>
+      <h3 class="product-title" title={product.title}>{nameOf(product)}</h3><span class="v3-hidden">รหัสสินค้า {product.sku}</span>
+      <div class="v3-facts">{lines.map(line=><span>{line}</span>)}{product.conditionPercent!=null && <span>สภาพ {product.conditionPercent}%</span>}</div>
+      <div class="product-price">{!available && product.availability!=='reserved'&& <small>ราคาล่าสุด </small>}{formatPrice(product.price)}</div>
     </div>
-    <div class="product-sku">รหัสสินค้า {product.sku}</div>
-    <div class="product-price">{product.availability === 'out_of_stock' && <small>ราคาล่าสุด </small>}{formatPrice(product.price)}</div>
-    <span class="product-card-cta">{product.availability === 'out_of_stock' ? 'ดูสเปกและสินค้าที่ใกล้เคียง →' : product.availability === 'reserved' ? 'ดูรายละเอียดสินค้าที่จองแล้ว →' : 'ดูสเปกและสั่งซื้อ →'}</span>
-  </div>
-</a>
+  </a>
+  {available && <>
+    <button type="button" class="v3-heart" data-save-sku={product.sku} aria-label={'เก็บไว้ดู '+product.title} aria-pressed="false"><Glyph name="heart" size={19}/></button>
+    <button type="button" class="v3-compare" data-pick={product.sku} data-model={nameOf(product)} aria-pressed="false"><Glyph name="compare" size={17}/> เทียบรุ่น</button>
+  </>}
+</div>
