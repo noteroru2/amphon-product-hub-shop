@@ -28,7 +28,7 @@ const checked = products.filter(p => p.status === 'published' && p.availability 
         <th scope="row"><a href={productPath(product)}>{product.title}</a><br /><small>{product.availability === 'out_of_stock' ? 'สินค้าหมด' : product.availability === 'reserved' ? 'จองแล้ว' : 'พร้อมขาย'} · {product.sku}</small></th>
         <td>{product.price > 0 ? formatPrice(product.price) : 'ยังไม่ระบุราคา'}<br /><small>{formatThaiDate(product.updatedAt) || 'ยังไม่ระบุวันที่'}</small></td>
         <td>{specs.length ? specs.map(([label, value]) => <div>{label}: {value}</div>) : 'ยังไม่ระบุสเปก'}</td>
-        <td><div>ตำหนิ: {product.defects || 'ยังไม่ระบุ โปรดยืนยันกับร้าน'}</div><div>วันที่ตรวจ: {formatCompletedInspectionDate(evidence.inspectionDate) || 'ยังไม่ระบุ'}</div><div>ผลตรวจ: {evidence.inspectionResult || 'ยังไม่ระบุ'}</div><div>รูปสินค้าในรายการ: {product.images.length} รูป</div><div>{evidence.evidenceImageCount > 0 ? `มีรูปประกอบผลตรวจ ${evidence.evidenceImageCount} รูป` : 'ขอรูปผลตรวจเพิ่มเติมจากร้านได้'}</div><a href={`${productPath(product)}#condition`}>ดูรายละเอียดและประกันของชิ้นนี้ →</a></td>
+        <td><div>ตำหนิ: {product.defects || 'ยังไม่ระบุ โปรดยืนยันกับร้าน'}</div><div>วันที่ตรวจ: {formatCompletedInspectionDate(evidence.inspectionDate) || 'ยังไม่ระบุ'}</div><div>ผลตรวจ: {evidence.inspectionResult || 'ยังไม่ระบุ'}</div><div>รูปสินค้าในรายการ: {product.images.length} รูป</div><div>{evidence.evidenceImageCount > 0 ? `มีรูปประกอบผลตรวจ ${evidence.evidenceImageCount} รูป` : 'ยังไม่มีรูปผลตรวจแยกจากรูปสินค้า กรุณาสอบถามร้านเพิ่มเติม'}</div><a href={`${productPath(product)}#condition`}>ดูรายละเอียดและประกันของชิ้นนี้ →</a></td>
       </tr>
     })}
     </tbody></table>
