@@ -18,9 +18,7 @@ export function nameOf(p: StoreProduct) {
 const plain = (v: unknown) => typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''
 const capacity = (v:unknown) => plain(v).match(/\d+(?:\.\d+)?\s*(?:GB|TB)/i)?.[0].replace(/\s*/g,'').replace(/(gb|tb)/i,' $1').toUpperCase()
 export function conflictingChip(p:StoreProduct) {
-  const model=(v:unknown)=>plain(v).match(/Apple ([AM]\d+(?: Pro| Max| Ultra)?)/i)?.[1]?.toLowerCase()
-  const cpu=model(p.specs?.cpu), gpu=model(p.specs?.gpu)
-  return !!cpu && !!gpu && cpu!==gpu
+  return Boolean(p.chipConflict)
 }
 export function highlights(p: StoreProduct) {
   const s = p.specs || {}
@@ -29,7 +27,7 @@ export function highlights(p: StoreProduct) {
   const ram = capacity(s.ram)
   const drive = capacity(s.ssd || s.storage || s.capacity)
   const lines = [
-    conflictingChip(p)?'ข้อมูลชิปไม่ตรงกัน กรุณาสอบถามร้าน':[cpu,gpu===cpu?'':gpu].filter(Boolean).join(' · '),
+    conflictingChip(p)?'กรุณาสอบถามรุ่นชิปกับร้านก่อนสั่งซื้อ':[cpu,gpu===cpu?'':gpu].filter(Boolean).join(' · '),
     [ram && 'RAM '+ram, drive && (s.ssd?'SSD ':'')+drive].filter(Boolean).join(' · ')
   ].filter(Boolean)
   if (!lines.length) lines.push([s.screen_size,s.refresh_rate,s.resolution].map(plain).filter(Boolean).join(' · ') || plain(p.model) || plain(p.categoryName))

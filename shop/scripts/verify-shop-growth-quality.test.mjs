@@ -76,3 +76,38 @@ test('merchant trust and core SEO pages remain truthful', async () => {
 })
 
 console.log('SHOP QUALITY regression contracts passed')
+
+import { normalizeStoreProduct, priceIndex, validGtin } from '../src/lib/stock-status.ts'
+import { visibleSpecPages } from '../src/lib/spec-seo.ts'
+
+const active = (sku,price) => ({ ...unit('published','available',price), sku, specs:{ram:'16GB'} })
+test('price summary excludes duplicates, reservations, sold and non-finite prices', () => {
+  const stock = [active('A',30),active('B',20),active('C',10)]
+  assert.equal(priceIndex([]), null)
+  assert.equal(priceIndex(stock.slice(0,2)).median,null)
+  assert.deepEqual(priceIndex([...stock,stock[0],{...active('D',1),status:'reserved'},
+    {...active('E',2),status:'sold'}, active('F',Infinity)]),{count:3,min:10,max:30,median:20})
+  assert.equal(priceIndex([...stock,active('G',40)]).median,25)
+})
+test('spec pages require three available indexable matches', () => {
+  const page = {dimension:'RAM',token:'16gb',seoReady:true,effectiveIndexPolicy:'INDEX'}
+  const stock = ['a','b','c'].map(k => active(k,10))
+  assert.equal(visibleSpecPages([page],stock).length,1)
+  for (const update of [{status:'reserved'},{indexPolicy:'HOLD'},{price:0},{specs:{ram:'8GB'}}]) {
+    assert.equal(visibleSpecPages([page],[...stock.slice(0,2),{...stock[2],...update}]).length,0)
+  }
+})
+test('contradictory Apple specs never reach public attributes or mutate the source', () => {
+  const raw = {...active('A',12000),specs:{cpu:' Apple A16 Pro',gpu:'Apple A18 Pro',ram:'8 GB'},mpn:'A'}
+  const normalized = normalizeStoreProduct(raw)
+  assert.deepEqual(normalized.specs,{ram:'8 GB'})
+  assert.equal(normalized.chipConflict,true)
+  assert.equal(normalized.mpn,null)
+  assert.equal(raw.specs.gpu,'Apple A18 Pro')
+  assert.deepEqual(normalizeStoreProduct(normalized),normalized)
+  assert.equal(normalizeStoreProduct({...raw,specs:{cpu:'Apple M4',gpu:'N/A'}}).specs.cpu,'Apple M4')
+})
+test('GTIN check digit, length and placeholder handling', () => {
+  assert.equal(validGtin('4006 381333931'),'4006381333931')
+  for (const invalid of ['4006381333930','00000000','123','UNKNOWN']) assert.equal(validGtin(invalid),null)
+})

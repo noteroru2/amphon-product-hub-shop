@@ -78,3 +78,18 @@ export function specDimensionLabel(dimension: SpecDimension | string) {
     default: return String(dimension)
   }
 }
+
+export function liveSpecStock(products: StoreProduct[], page: SpecPage) {
+  return products.filter(p => p.status === 'published' && p.availability === 'available'
+    && Number.isFinite(p.price) && p.price > 0 && (p.indexPolicy ?? 'INDEX') === 'INDEX'
+    && matchesSpecPage(p, page))
+}
+
+export function visibleSpecPages(pages: SpecPage[], products: StoreProduct[]) {
+  return pages.flatMap(page => {
+    if (!page.seoReady || page.effectiveIndexPolicy !== 'INDEX') return []
+    const stock = liveSpecStock(products, page)
+    return stock.length >= 3 ? [{ ...page, currentStockCount: stock.length,
+      distinctBrandCount: new Set(stock.map(p => p.catalogBrand?.name || p.brand).filter(Boolean)).size }] : []
+  })
+}

@@ -1,14 +1,18 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro'
-import { getAllIndexSpecPages, type SpecPage } from '../../lib/store-api'
+import { visibleSpecPages } from '../../lib/spec-seo'
+import { getAllStoreProducts, getAllIndexSpecPages, type SpecPage } from '../../lib/store-api'
 import { specDimensionLabel } from '../../lib/spec-seo'
 
 let pages: SpecPage[] = []
 try {
-  pages = await getAllIndexSpecPages()
+  const [active, stock] = await Promise.all([getAllIndexSpecPages(), getAllStoreProducts()])
+  pages = visibleSpecPages(active, stock)
 } catch (error) {
   console.error('SHOP_SPEC_HUB', error)
   Astro.response.status = 503
+  Astro.response.headers.set('Cache-Control', 'no-store')
+  Astro.response.headers.set('Retry-After', '300')
 }
 const robots = pages.length >= 3 ? 'index,follow,max-image-preview:large' : 'noindex,follow'
 const groups = ['GPU','CPU','RAM','STORAGE'].map((dimension) => ({
@@ -19,7 +23,7 @@ const groups = ['GPU','CPU','RAM','STORAGE'].map((dimension) => ({
 ---
 <BaseLayout
   title="เลือกสินค้าไอทีมือสองตามสเปก GPU CPU RAM SSD | AMPHON TRADING"
-  description="เลือกโน้ตบุ๊กและคอมมือสองจาก GPU CPU RAM หรือ SSD ที่มีสินค้าจริงใน AMPHON SHOP เปิดเฉพาะกลุ่มสเปกที่ผ่านเกณฑ์สต๊อกและคุณภาพ SEO"
+  description="เลือกโน้ตบุ๊กและคอมมือสองจาก GPU CPU RAM หรือ SSD ที่มีสินค้าจริงใน AMPHON SHOP ดูราคาและเทียบสภาพแต่ละเครื่องก่อนเลือกซื้อ"
   canonicalPath="/specs/"
   robots={robots}
 >
@@ -27,7 +31,7 @@ const groups = ['GPU','CPU','RAM','STORAGE'].map((dimension) => ({
     <div class="container">
       <div class="eyebrow">SPEC FINDER</div>
       <h1>เลือกสินค้าไอทีมือสองตามสเปกจริง</h1>
-      <p class="lead">ไม่สร้างหน้าฟิลเตอร์เป็นพัน URL — หน้านี้แสดงเฉพาะกลุ่ม GPU, CPU, RAM หรือ Storage ที่มีสต๊อก/ประวัติและผ่าน SEO governance แล้ว</p>
+      <p class="lead">เลือกการ์ดจอ ซีพียู แรม หรือความจุที่ต้องการ แล้วเทียบราคาและสภาพเครื่องที่พร้อมขาย</p>
     </div>
   </section>
 
@@ -52,7 +56,7 @@ const groups = ['GPU','CPU','RAM','STORAGE'].map((dimension) => ({
             </section>
           ))}
         </div>
-      ) : <div class="empty">ยังไม่มีกลุ่มสเปกที่ผ่านเกณฑ์ INDEX</div>}
+      ) : <div class="empty">ตอนนี้ยังไม่มีรุ่นให้เทียบตามสเปก ลองเลือกจากหมวดสินค้า</div>}
     </div>
   </section>
 </BaseLayout>

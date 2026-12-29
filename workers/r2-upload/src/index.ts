@@ -145,7 +145,7 @@ function mapStoreProduct(row: StoreProductRow) {
     defects: row.defects || null,
     specs: publicSpecs(row.specs),
     status: row.status,
-    availability: row.status === 'sold' ? 'out_of_stock' : row.status === 'reserved' ? 'reserved' : 'available',
+    availability: row.status === 'reserved' ? 'reserved' : row.status === 'published' && Number.isFinite(price) && price > 0 ? 'available' : 'out_of_stock',
     images,
     publishedAt: row.published_at || null,
     updatedAt: row.product_updated_at || row.publication_updated_at || null,
@@ -257,7 +257,7 @@ async function loadWebsiteProductsPage(
   if (params.modelSlug) filters.push(`catalog_model_slug=eq.${encodeURIComponent(params.modelSlug)}`)
 
   if (!params.availability) filters.push('status=in.(published,reserved)')
-  else if (params.availability === 'available') filters.push('status=eq.published')
+  else if (params.availability === 'available') filters.push('status=eq.published', 'price=gt.0')
   else if (params.availability === 'reserved') filters.push('status=eq.reserved')
   else if (params.availability === 'out_of_stock') filters.push('status=eq.sold')
   else if (params.availability !== 'all') filters.push('status=in.(published,reserved)')

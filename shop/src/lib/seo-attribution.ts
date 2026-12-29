@@ -17,7 +17,7 @@ export function initSeoAttribution() {
     if(!target || !/^https:\/\/line\.me\/(R\/)?(ti\/p|oaMessage)\/(~|%7e)?(%40|@)webuy([/?#]|$)/i.test(target.href)) return
     trackShopEvent('line_click',{source:'shop',item_id:document.getElementById('add-to-cart')?.dataset.sku || document.querySelector<HTMLElement>('[data-shop-product]')?.dataset.sku || undefined})
     const url=new URL(endpoint)
-    url.search=new URLSearchParams({site:'shop',page:location.origin+location.pathname,session:source.session,referrer:source.referrer,sku:document.getElementById('add-to-cart')?.dataset.sku || ''}).toString()
+    url.search=new URLSearchParams({site:'shop',page:location.origin+location.pathname,session:source.session,referrer:source.referrer,sku:document.querySelector<HTMLElement>('[data-shop-product]')?.dataset.sku || ''}).toString()
     target.href=url.href
   },true)
 }

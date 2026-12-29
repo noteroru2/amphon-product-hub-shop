@@ -27,12 +27,12 @@ let historicalStockCount = 0
 let apiError = false
 try {
   const [productResult, historyResult, brandResult, soldResult, childResults] = await Promise.all([
-    listStoreProducts({ categorySlug: category.slug, limit: 48 }),
+    listStoreProducts({ categorySlug: category.slug, availability: 'available', limit: 48 }),
     listStoreProducts({ categorySlug: category.slug, availability: 'all', limit: 1 }),
     listEvergreenPages({ pageType: 'BRAND', category: category.slug, effectiveIndexPolicy: 'INDEX', limit: 100 }),
     listStoreProducts({ categorySlug: category.slug, availability: 'out_of_stock', limit: 12 }),
     Promise.all(categoryCollectionSlugs(category.slug).filter((slug) => slug !== category.slug).map((slug) => Promise.all([
-      listStoreProducts({ categorySlug: slug, limit: 48 }),
+      listStoreProducts({ categorySlug: slug, availability: 'available', limit: 48 }),
       listStoreProducts({ categorySlug: slug, availability: 'all', limit: 1 }),
       listStoreProducts({ categorySlug: slug, availability: 'out_of_stock', limit: 12 }),
     ]))),
@@ -124,7 +124,7 @@ if (searchIntent?.faqs.length) {
       <h1>{category.h1}</h1>
       <p class="lead">{seoContent?.hero || 'ดูของที่มีอยู่จริงในร้าน พร้อมราคา รูป และรายละเอียดของแต่ละชิ้น เลือกตัวที่ตรงกับงานและงบได้เลย'}</p>
       <div class="category-hero-status" aria-label="สถานะสินค้าหมวดนี้">
-        <span class="category-status-pill">{currentStockCount > 0 ? `ตอนนี้มี ${currentStockCount} รายการ` : 'ของหมวดนี้เข้าเป็นรอบ ๆ'}</span>
+        <span class="category-status-pill">{currentStockCount > 0 ? `พร้อมขาย ${currentStockCount} รายการ` : 'ของหมวดนี้เข้าเป็นรอบ ๆ'}</span>
         <span>ของมือสองเปลี่ยนเร็ว ถ้าเจอตัวที่ชอบแนะนำเปิดดูรายละเอียดไว้ก่อน</span>
       </div>
     </div>
@@ -158,7 +158,7 @@ if (searchIntent?.faqs.length) {
           <div><div class="eyebrow">หาให้ไวขึ้น</div><h2>เลือกตามแบรนด์</h2><p class="muted">ถ้ามีแบรนด์ในใจอยู่แล้ว เริ่มจากตรงนี้ได้เลย</p></div>
         </div>
         <div class="category-grid">
-          {brands.map((brand) => <a class="category-card human-category-card" href={brand.canonicalPath}><strong>{brand.brand.name}</strong><span>{brand.currentStockCount > 0 ? `มีของ ${brand.currentStockCount} ชิ้น →` : 'ดูรุ่นของแบรนด์นี้ →'}</span></a>)}
+          {brands.map((brand) => <a class="category-card human-category-card" href={brand.canonicalPath}><strong>{brand.brand.name}</strong><span>ดูรุ่นของแบรนด์นี้ →</span></a>)}
         </div>
       </div>
     </section>
