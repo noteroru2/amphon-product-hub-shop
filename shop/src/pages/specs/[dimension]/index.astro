@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro'
-import { listSpecPages, type SpecDimension, type SpecPage } from '../../../lib/store-api'
+import { visibleSpecPages } from '../../../lib/spec-seo'
+import { getAllStoreProducts, getAllIndexSpecPages, type SpecDimension, type SpecPage } from '../../../lib/store-api'
 import { specDimensionLabel } from '../../../lib/spec-seo'
 
 const dimension = String(Astro.params.dimension || '').toUpperCase() as SpecDimension
@@ -8,18 +9,20 @@ if (!['GPU','CPU','RAM','STORAGE'].includes(dimension)) return Astro.redirect('/
 
 let pages: SpecPage[] = []
 try {
-  const result = await listSpecPages({ dimension, effectiveIndexPolicy: 'INDEX', limit: 200 })
-  pages = result.pages
+  const [active, stock] = await Promise.all([getAllIndexSpecPages(), getAllStoreProducts()])
+  pages = visibleSpecPages(active.filter(p => p.dimension === dimension), stock)
 } catch (error) {
   console.error('SHOP_SPEC_DIMENSION', dimension, error)
   Astro.response.status = 503
+  Astro.response.headers.set('Cache-Control', 'no-store')
+  Astro.response.headers.set('Retry-After', '300')
 }
 const dimensionLabel = specDimensionLabel(dimension)
 const robots = pages.length >= 2 ? 'index,follow,max-image-preview:large' : 'noindex,follow'
 ---
 <BaseLayout
   title={`${dimensionLabel} มือสอง เลือกจากสเปกจริง | AMPHON TRADING`}
-  description={`รวมกลุ่ม ${dimensionLabel} ที่มีสินค้าไอทีมือสองจริงใน AMPHON SHOP และผ่านเกณฑ์ stock/history/SEO governance`}
+  description={`รวมกลุ่ม ${dimensionLabel} ที่มีสินค้าไอทีมือสองจริงใน AMPHON SHOP พร้อมราคาและรูปจริงรายเครื่อง`}
   canonicalPath={`/specs/${dimension.toLowerCase()}/`}
   robots={robots}
 >
@@ -28,7 +31,7 @@ const robots = pages.length >= 2 ? 'index,follow,max-image-preview:large' : 'noi
     <div class="container">
       <div class="eyebrow">{dimension}</div>
       <h1>{dimensionLabel} มือสองจากสต๊อกจริง</h1>
-      <p class="lead">แสดงเฉพาะกลุ่มสเปกที่ผ่าน threshold เข้ม ไม่เปิด index จาก filter combination บาง ๆ</p>
+      <p class="lead">เลือกสเปกที่ต้องการเพื่อดูรุ่นที่มีขายและเปรียบเทียบราคา</p>
     </div>
   </section>
   <section class="section"><div class="container">
@@ -42,6 +45,6 @@ const robots = pages.length >= 2 ? 'index,follow,max-image-preview:large' : 'noi
           </a>
         ))}
       </div>
-    ) : <div class="empty">ยังไม่มีกลุ่ม {dimensionLabel} ที่ผ่านเกณฑ์ INDEX</div>}
+    ) : <div class="empty">ยังไม่มีกลุ่ม {dimensionLabel} ให้เปรียบเทียบในตอนนี้</div>}
   </div></section>
 </BaseLayout>

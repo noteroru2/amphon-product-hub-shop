@@ -33,6 +33,7 @@ export interface StoreProduct {
   conditionPercent: number | null
   warrantyUntil: string | null
   defects: string | null
+  chipConflict?: boolean
   specs: Record<string, unknown>
   status: 'published' | 'reserved' | string
   availability: StoreAvailability

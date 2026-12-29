@@ -1,11 +1,13 @@
 import type { APIRoute } from 'astro'
-import { getAllIndexSpecPages } from '../lib/store-api'
+import { visibleSpecPages } from '../lib/spec-seo'
+import { getAllStoreProducts, getAllIndexSpecPages } from '../lib/store-api'
 import { absoluteUrl } from '../lib/seo'
 import { xmlEscape, xmlResponse } from '../lib/xml'
 
 export const GET: APIRoute = async () => {
   try {
-    const pages = await getAllIndexSpecPages()
+    const [active, stock] = await Promise.all([getAllIndexSpecPages(), getAllStoreProducts()])
+    const pages = visibleSpecPages(active, stock)
     const rows: Array<{ path: string; updatedAt?: string | null }> = []
     if (pages.length >= 3) rows.push({ path: '/specs/' })
 

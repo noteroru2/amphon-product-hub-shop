@@ -17,14 +17,17 @@ try {
     page = await resolveEvergreenPage({ category: categorySlug, brand: brandSlug })
     if (page) {
       const [productResult, childResult] = await Promise.all([
-        listStoreProducts({ categorySlug, brandSlug, limit: 48 }),
+        listStoreProducts({ categorySlug, brandSlug, availability: 'available', limit: 48 }),
         listEvergreenPages({ pageType: 'SERIES', category: categorySlug, brand: brandSlug, effectiveIndexPolicy: 'INDEX', limit: 100 }),
       ])
       products = productResult.products
       children = childResult.pages
     }
   }
-} catch (error) { console.error('SHOP2_BRAND_PAGE', categorySlug, brandSlug, error); Astro.response.status = 503 }
+} catch (error) { console.error('SHOP2_BRAND_PAGE', categorySlug, brandSlug, error); page = null; Astro.response.status = 503
+  Astro.response.headers.set('Cache-Control', 'no-store')
+  Astro.response.headers.set('Retry-After', '300')
+}
 if (!page && Astro.response.status !== 503) Astro.response.status = 404
 if (page) Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=15, must-revalidate')
 const unavailable = Astro.response.status === 503

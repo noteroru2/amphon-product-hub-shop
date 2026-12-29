@@ -4,7 +4,7 @@ import BuybackCTA from '../../../../components/BuybackCTA.astro'
 import ProductCard from '../../../../components/ProductCard.astro'
 import { getAllStoreProducts, resolveSpecPage, type SpecDimension, type SpecPage, type StoreProduct } from '../../../../lib/store-api'
 import { absoluteUrl, productPath } from '../../../../lib/seo'
-import { matchesSpecPage, specDimensionLabel } from '../../../../lib/spec-seo'
+import { liveSpecStock, specDimensionLabel } from '../../../../lib/spec-seo'
 
 const dimension = String(Astro.params.dimension || '').toUpperCase() as SpecDimension
 const token = String(Astro.params.token || '').toLowerCase()
@@ -17,15 +17,15 @@ try {
   if (page) {
     const resolvedPage = page
     const all = await getAllStoreProducts()
-    products = all
-      .filter((product) => product.availability !== 'out_of_stock')
-      .filter((product) => !['NOINDEX','HOLD','RETIRED'].includes(product.indexPolicy || 'INDEX'))
-      .filter((product) => matchesSpecPage(product, resolvedPage))
+    products = liveSpecStock(all, resolvedPage)
       .sort((a, b) => Number(b.updatedAt ? new Date(b.updatedAt) : 0) - Number(a.updatedAt ? new Date(a.updatedAt) : 0))
   }
 } catch (error) {
   console.error('SHOP_SPEC_PAGE', dimension, token, error)
+  page = null
   Astro.response.status = 503
+  Astro.response.headers.set('Cache-Control', 'no-store')
+  Astro.response.headers.set('Retry-After', '300')
 }
 
 if (!page && Astro.response.status !== 503) Astro.response.status = 404
@@ -93,8 +93,8 @@ const schema = page ? [
           <p class="lead">{page.introContent}</p>
           <div class="spec-page-facts" aria-label="ข้อมูลความพร้อมของหน้า">
             <span><strong>{products.length}</strong> เครื่องพร้อมดู</span>
-            <span><strong>{page.distinctBrandCount}</strong> แบรนด์ในสต๊อก</span>
-            <span><strong>{page.historicalListingCount}</strong> รายการในประวัติระบบ</span>
+            <span><strong>{new Set(products.map(p => p.catalogBrand?.name || p.brand).filter(Boolean)).size}</strong> แบรนด์ในสต๊อก</span>
+            <span><strong>{page.historicalListingCount}</strong> รายการที่ร้านเคยลงขาย</span>
           </div>
         </div>
       </section>
@@ -103,13 +103,13 @@ const schema = page ? [
         <div class="container">
           <div class="section-head">
             <div>
-              <div class="eyebrow">สินค้าก่อน เนื้อหาทีหลัง</div>
+              <div class="eyebrow">เปรียบเทียบเครื่องที่พร้อมขาย</div>
               <h2 id="spec-stock-title">สินค้า {page.label} ที่มีอยู่จริงตอนนี้</h2>
             </div>
-            <p class="muted trust-intro">ราคา รูป สภาพ และ Product Evidence เป็นข้อมูลของสินค้ารายเครื่อง ไม่ใช่รายการตัวอย่าง</p>
+            <p class="muted trust-intro">เปิดดูรูป สภาพ ตำหนิ และผลตรวจที่ระบุไว้ของแต่ละเครื่อง</p>
           </div>
           {products.length ? (
-            <div class="product-grid">{products.map((product) => <ProductCard product={product} />)}</div>
+            <div class="product-grid">{products.map((product, i) => <ProductCard product={product} priority={i === 0} />)}</div>
           ) : (
             <div class="empty">ตอนนี้ยังไม่มีสินค้าที่ตรงสเปกนี้พร้อมขาย</div>
           )}
@@ -123,11 +123,10 @@ const schema = page ? [
             <h2>เลือก {page.label} มือสองอย่างไรให้ตรงการใช้งาน</h2>
             <p>{page.seoDescription}</p>
             <p>
-              หน้านี้รวมจากสเปกที่บันทึกไว้กับสินค้าใน AMPHON SHOP โดยตรง และถูกเปิดให้ Google index เฉพาะเมื่อมีสต๊อก ประวัติสินค้า
-              และความหลากหลายเพียงพอตาม SEO governance จึงไม่สร้างหน้าสเปกบางจาก combination จำนวนมาก
+              ถ้าเทียบสองเครื่องที่ใช้ {page.label} เหมือนกัน ให้เช็กว่าอุปกรณ์ที่ต้องซื้อเพิ่มและระยะประกันต่างกันเท่าไร
             </p>
             <p>
-              ก่อนซื้อควรเปิดหน้าสินค้าแต่ละเครื่องเพื่อดู CPU, GPU, RAM, Storage, สภาพจริง ตำหนิ รูปหลักฐาน และ Product Evidence
+              ก่อนซื้อควรเปิดหน้าสินค้าแต่ละเครื่องเพื่อดู CPU, GPU, RAM, Storage, สภาพจริง ตำหนิ รูปจริง และผลตรวจเครื่อง
               เพราะสินค้ามือสองที่ใช้ {page.label} เดียวกันอาจต่างกันมากในเรื่องซีพียู แรม ระบบระบายความร้อน แบตเตอรี่ และสภาพเครื่อง
             </p>
             <div class="chips">

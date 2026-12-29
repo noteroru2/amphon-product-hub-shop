@@ -16,11 +16,14 @@ interface Props {
   trail: TrailItem[]
 }
 
-const { page, products, history = [], children = [], related = [], trail } = Astro.props
+const { page, products: listings, history = [], children = [], related = [], trail } = Astro.props
+const products = listings.filter(p => p.status === 'published' && p.availability === 'available' && p.price > 0)
 const robots = page.effectiveIndexPolicy === 'INDEX'
   ? 'index,follow,max-image-preview:large'
   : 'noindex,follow'
-const title = page.seoTitle || `${page.seoH1 || page.brand.name} | AMPHON TRADING`
+const title = page.seoTitle || (page.pageType === 'MODEL' && page.model?.name
+  ? `${page.model.name} มือสอง ดูราคาและสภาพรายเครื่อง | AMPHON SHOP`
+  : `${page.seoH1 || page.brand.name} | AMPHON TRADING`)
 const description = page.seoDescription || page.introContent?.slice(0, 165) || `เลือกดูสินค้าไอทีมือสอง ${page.brand.name} พร้อมราคา สเปก สภาพ และรูปสินค้าจาก AMPHON TRADING`
 const h1 = page.seoH1 || page.model?.name || page.series?.name || `${page.brand.name} มือสอง`
 const intro = page.introContent || ''
@@ -77,7 +80,7 @@ if (page.faq.length > 0) {
       <h1>{h1}</h1>
       {intro && <p class="lead">{intro}</p>}
       <div class="chips" aria-label="สถานะสินค้าในหน้านี้">
-        <span class="button button-secondary">พร้อมจำหน่าย {page.currentStockCount} ชิ้น</span>
+        <span class="button button-secondary">พร้อมจำหน่าย ในหน้านี้ {products.length} รายการ</span>
         {page.historicalListingCount > 0 && <span class="button button-secondary">เคยมีรายการขาย {page.historicalListingCount} ชิ้น</span>}
       </div>
     </div>
@@ -91,7 +94,7 @@ if (page.faq.length > 0) {
           {children.map((child) => (
             <a class="category-card" href={child.canonicalPath}>
               <strong>{child.model?.name || child.series?.name || child.brand.name}</strong>
-              <span>{child.currentStockCount > 0 ? `พร้อมจำหน่าย ${child.currentStockCount} ชิ้น →` : 'ดูข้อมูลรุ่น →'}</span>
+              <span>ดูข้อมูลรุ่น →</span>
             </a>
           ))}
         </div>
@@ -105,7 +108,7 @@ if (page.faq.length > 0) {
         <div><h2>สินค้าที่พร้อมจำหน่าย</h2><p class="muted">ดูราคา สภาพ และรูปของสินค้าที่ร้านเปิดขายอยู่ในขณะนี้</p></div>
       </div>
       {products.length ? (
-        <div class="product-grid">{products.map((product) => <ProductCard product={product} />)}</div>
+        <div class="product-grid">{products.map((product, i) => <ProductCard product={product} priority={i === 0} />)}</div>
       ) : (
         <div class="empty">
           <strong>ขณะนี้ยังไม่มีสินค้ารุ่นนี้พร้อมจำหน่าย</strong>

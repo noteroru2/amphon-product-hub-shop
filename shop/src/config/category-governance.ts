@@ -17,7 +17,7 @@ export function categoryStockStateFromProducts(
   for (const product of products) {
     if (!collectionSlugs.includes(product.categorySlug || '')) continue
     historicalStockCount += 1
-    if (product.status === 'published' || product.status === 'reserved') currentStockCount += 1
+    if (product.status === 'published' && product.availability === 'available' && product.price > 0) currentStockCount += 1
   }
 
   return { currentStockCount, historicalStockCount }

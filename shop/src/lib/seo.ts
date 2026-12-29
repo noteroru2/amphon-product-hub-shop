@@ -67,8 +67,8 @@ export function formatThaiDate(value: string | null | undefined) {
 }
 
 export function productDescription(product: StoreProduct) {
-  const stockNote = product.availability === 'out_of_stock' ? 'สินค้าหมด • ' : ''
-  if (product.seoDescription?.trim()) return `${stockNote}${product.seoDescription.trim()}`.slice(0, 165)
+  const stockNote = product.availability === 'out_of_stock' ? 'สินค้าหมด • ' : product.availability === 'reserved' ? 'จองแล้ว • ' : ''
+  if (!stockNote && !product.chipConflict && product.seoDescription?.trim() && !/฿|บาท|ราคา|จองแล้ว|สินค้าหมด/.test(product.seoDescription)) return `${stockNote}${product.seoDescription.trim()}`.slice(0, 165)
   const parts = [
     `${product.title} มือสอง`,
     product.brand ? `แบรนด์ ${product.brand}` : '',

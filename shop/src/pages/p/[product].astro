@@ -128,14 +128,13 @@ else Astro.response.headers.set('Cache-Control', 'no-store')
 
 const canonicalPath = product ? productPath(product) : Astro.url.pathname
 const storedSeoTitle = product?.seoTitle?.trim() || ''
-const compactStoredSeoTitle = storedSeoTitle.replace(/[\s,฿]/g, '')
-const storedSeoTitleHasPrice = product ? compactStoredSeoTitle.includes(String(Math.round(product.price))) : false
+const storedSeoTitleHasPrice = /ราคา|฿|บาท/.test(storedSeoTitle)
+const titleBase = product && !storedSeoTitleHasPrice && !product.chipConflict && storedSeoTitle && !/พร้อมขาย|จองแล้ว|ขายแล้ว|สินค้าหมด/.test(storedSeoTitle)
+  ? storedSeoTitle.replace(/\s*\|\s*AMPHON(?: TRADING| SHOP)?\s*$/i, '')
+  : product?.title || ''
+const stockPrefix = product?.availability === 'reserved' ? 'จองแล้ว · ' : product?.availability === 'out_of_stock' ? 'สินค้าหมด · ' : ''
 const title = product
-  ? storedSeoTitle
-    ? storedSeoTitleHasPrice
-      ? storedSeoTitle
-      : `${storedSeoTitle.replace(/\s*\|\s*AMPHON(?: TRADING| SHOP)?\s*$/i, '')} ราคา ${formatPrice(product.price)} | AMPHON TRADING`
-    : `${product.title} มือสอง ราคา ${formatPrice(product.price)} | AMPHON TRADING`
+  ? `${stockPrefix}${titleBase}${titleBase.includes('มือสอง') ? '' : ' มือสอง'} ราคา ${formatPrice(product.price)} | AMPHON TRADING`
   : 'ไม่พบสินค้า | AMPHON SHOP'
 const description = product ? productDescription(product) : 'ไม่พบสินค้าที่ต้องการใน AMPHON SHOP'
 const socialTitle = product ? `${product.title} • ${product.availability === 'out_of_stock' ? 'สินค้าหมด • ' : product.availability === 'reserved' ? 'จองแล้ว • ' : ''}${formatPrice(product.price)} | AMPHON SHOP` : title
@@ -357,6 +356,7 @@ if (product && evidence?.hasProductEvidence) {
             <span class="trust-pill">{conditionLabel}</span>
           </div>
           <h1 class="product-h1">{nameOf(product)}</h1>
+          {product.chipConflict && <p class="notice">ร้านกำลังตรวจสอบรุ่นชิป กรุณาขอรูปข้อมูลจากตัวเครื่องก่อนสั่งซื้อ</p>}
           <div class="muted">รหัสสินค้า: {product.sku}</div>
 
           <div class="price-large">{product.availability === 'out_of_stock' && <span class="muted">ราคาล่าสุด </span>}{formatPrice(product.price)}</div>
@@ -515,14 +515,14 @@ if (product && evidence?.hasProductEvidence) {
                 <div class="evidence-photo-strip" aria-label="รูปหลักฐานการตรวจเครื่อง">
                   {evidenceImages.slice(0, 8).map((image) => (
                     <figure>
-                      <img src={image.url} alt={productImageSeoText(product, image).alt} loading="lazy" decoding="async" />
+                      <img src={image.url} alt={productImageSeoText(product, image).alt} width={image.width || 800} height={image.height || 600} decoding="async" loading="lazy" decoding="async" />
                       <figcaption>{imageRoleLabel(image.role)}</figcaption>
                     </figure>
                   ))}
                 </div>
               )}
 
-              <p class="evidence-disclaimer">Product Evidence แสดงเฉพาะข้อมูลที่ถูกบันทึกกับเครื่องชิ้นนี้ เพื่อช่วยให้เทียบสภาพของสินค้ามือสองจากข้อมูลจริง ไม่ใช่การรับรองว่าเครื่องทุกส่วนที่ไม่ได้ระบุถูกตรวจครบแล้ว</p>
+              <p class="evidence-disclaimer">ผลตรวจนี้อ้างอิงเฉพาะเครื่องที่ระบุ หากต้องการตรวจจุดอื่นเพิ่มเติม สอบถามร้านก่อนสั่งซื้อได้ครับ</p>
             </div>
           </div>
         </section>
@@ -588,6 +588,7 @@ if (product && evidence?.hasProductEvidence) {
 
       <BuybackCTA categorySlug={product.categorySlug} />
 
+      {product.availability !== 'available' && product.categorySlug && <div class="container"><a class="button button-secondary" href={`/${product.categorySlug}/`}>ดูสินค้าอื่นในหมวดเดียวกัน</a></div>}
       {relatedProducts.length > 0 && <section class="section related-section">
         <div class="container">
           <div class="section-head">

@@ -22,15 +22,15 @@ const categories: CatalogCategory[] = [
   {
     key: 'notebooks', slug: 'notebooks', name: 'โน้ตบุ๊กมือสอง', navName: 'โน้ตบุ๊ก',
     h1: 'โน้ตบุ๊กมือสอง สภาพจริง พร้อมราคา',
-    title: 'โน้ตบุ๊กมือสอง ดูสเปก ราคาและรูปเครื่องจริง | AMPHON SHOP',
-    description: 'เลือกซื้อโน้ตบุ๊กมือสองจาก AMPHON SHOP ดูรุ่น CPU RAM SSD ราคา รูปสภาพจริง แบตเตอรี่และประกันของแต่ละเครื่องก่อนสั่งซื้อ',
+    title: 'โน้ตบุ๊กมือสอง เทียบราคา RAM และ SSD ดูรูปเครื่องจริง | AMPHON SHOP',
+    description: 'เลือกโน้ตบุ๊กมือสองสำหรับเรียนหรือทำงานตามงบ เทียบ CPU, RAM และ SSD พร้อมดูราคา ตำหนิ และข้อมูลแบตเตอรี่ที่ร้านระบุไว้รายเครื่อง',
     sourceCategory: 'notebook', indexPolicy: 'INDEX', order: 10,
   },
   {
     key: 'macbooks', slug: 'macbooks', name: 'MacBook มือสอง', navName: 'MacBook',
     h1: 'MacBook มือสอง พร้อมดูสภาพและราคา',
-    title: 'MacBook มือสอง MacBook Air Pro ดูราคาและสภาพจริง | AMPHON SHOP',
-    description: 'MacBook มือสอง เลือกดู MacBook Air และ MacBook Pro ตามชิป RAM SSD พร้อมราคา รูปเครื่องจริง สภาพแบต และประกันของแต่ละรายการก่อนสั่งซื้อ',
+    title: 'MacBook มือสอง เทียบราคา MacBook Air และ Pro | AMPHON SHOP',
+    description: 'เทียบราคา MacBook มือสองตามชิป ขนาดจอ RAM และ SSD ดูรูปจริงและสภาพแบตเตอรี่ที่ระบุในแต่ละรายการ พร้อมเช็กว่าเครื่องไหนยังพร้อมขาย',
     sourceCategory: 'notebook', sourceSubtype: 'macbook', query: 'MacBook', indexPolicy: 'INDEX', order: 20,
   },
   {

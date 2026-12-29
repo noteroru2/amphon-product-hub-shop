@@ -157,7 +157,7 @@ function identifierTags(product: StoreProduct) {
 
   // Only state that identifiers do not exist when this is clearly a custom/unbranded item.
   // For branded used hardware, omitting a missing UPI is safer than falsely asserting none exists.
-  if (!gtin && !mpn && (!brand || brand.toLowerCase() === 'custom pc')) {
+  if (!gtin && !mpn && brand.toLowerCase() === 'custom pc') {
     tags.push('<g:identifier_exists>false</g:identifier_exists>')
   }
   return tags.join('')
@@ -166,6 +166,10 @@ function identifierTags(product: StoreProduct) {
 function productDetailTags(product: StoreProduct) {
   const seen = new Set<string>()
   const tags: string[] = []
+  const code = clean(product.catalogModel?.code)
+  if (!clean(product.specs?.model_code) && code && code !== product.sku && !/^(?:n\/?a|unknown|-|none)$/i.test(code)) {
+    tags.push(`<g:product_detail><g:section_name>Model</g:section_name><g:attribute_name>Model code</g:attribute_name><g:attribute_value>${xmlEscape(truncate(code, 100))}</g:attribute_value></g:product_detail>`)
+  }
   for (const detail of SPEC_DETAILS) {
     const value = clean(product.specs?.[detail.key])
     if (!value) continue

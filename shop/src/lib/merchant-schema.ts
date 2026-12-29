@@ -146,6 +146,7 @@ export function buildProductMerchantSchema(input: {
     '@id': `${absoluteUrl(canonicalPath)}#product`,
     name: product.title,
     sku: product.sku,
+    ...(product.catalogModel?.name ? { model: product.catalogModel.name } : {}),
     image: product.images.map((image) => image.url),
     description,
     ...(product.catalogBrand?.name || product.brand ? { brand: { '@type': 'Brand', name: product.catalogBrand?.name || product.brand } } : {}),
